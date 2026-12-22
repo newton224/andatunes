@@ -129,7 +129,7 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
         finishLogin()
     }
 
-    private fun run(block: suspend (FirebaseAuth) -> Unit) {
+    private fun attempt(block: suspend (FirebaseAuth) -> Unit) {
         val a = ready() ?: return
         if (busy) return
         viewModelScope.launch {
@@ -150,7 +150,7 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
             message = "Enter your email and a password of at least 6 characters"
             return
         }
-        run { a ->
+        attempt { a ->
             val result = if (create) a.createUserWithEmailAndPassword(address.trim(), password).await()
             else a.signInWithEmailAndPassword(address.trim(), password).await()
             signedIn(result.user!!)
@@ -162,7 +162,7 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
             message = "Enter your email first"
             return
         }
-        run { a ->
+        attempt { a ->
             a.sendPasswordResetEmail(address.trim()).await()
             message = "Check your email for a reset link"
         }
@@ -173,7 +173,7 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
             message = "Google sign-in is not set up yet"
             return
         }
-        run { a ->
+        attempt { a ->
             val request = GetCredentialRequest.Builder()
                 .addCredentialOption(GetSignInWithGoogleOption.Builder(BuildConfig.googleWebClientId).build())
                 .build()
@@ -188,7 +188,7 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** GitHub and X sign in through a secure browser page run by Firebase. */
-    fun web(activity: Activity, providerId: String) = run { a ->
+    fun web(activity: Activity, providerId: String) = attempt { a ->
         val provider = OAuthProvider.newBuilder(providerId).build()
         val pending = a.pendingAuthResult ?: a.startActivityForSignInWithProvider(activity, provider)
         signedIn(pending.await().user!!)
@@ -206,7 +206,7 @@ class AccountViewModel(app: Application) : AndroidViewModel(app) {
         manager.registerCallback(facebook, object : FacebookCallback<LoginResult> {
             override fun onSuccess(result: LoginResult) {
                 val credential = FacebookAuthProvider.getCredential(result.accessToken.token)
-                run { signedIn(a.signInWithCredential(credential).await().user!!) }
+                attempt { signedIn(a.signInWithCredential(credential).await().user!!) }
             }
             override fun onCancel() {}
             override fun onError(error: FacebookException) {
