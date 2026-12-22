@@ -89,16 +89,20 @@ fun TrackRow(vm: PlayerViewModel, tracks: List<Track>, index: Int) {
 
 /** The two-dot menu: favourite and download. */
 @Composable
-fun TrackMenu(vm: PlayerViewModel, track: Track, extra: @Composable ((() -> Unit) -> Unit) = {}) {
+fun TrackMenu(vm: PlayerViewModel, track: Track, onDark: Boolean = false) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
-            if (track.key in vm.downloading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
-            else Text("••", color = Muted, fontWeight = FontWeight.Bold)
+        IconButton(
+            onClick = { open = true },
+            modifier = if (onDark) Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)) else Modifier,
+        ) {
+            val tint = if (onDark) Color.White else Muted
+            if (track.key in vm.downloading) CircularProgressIndicator(Modifier.size(18.dp), color = tint, strokeWidth = 2.dp)
+            else if (onDark) Icon(Icons.Rounded.MoreHoriz, "More", tint = tint)
+            else Text("••", color = tint, fontWeight = FontWeight.Bold)
         }
         DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Card) {
             val close = { open = false }
-            extra(close)
             DropdownMenuItem(
                 text = { Text(if (vm.isFavorite(track)) "Remove from favourites" else "Add to favourites") },
                 onClick = { vm.toggleFavorite(track); close() },

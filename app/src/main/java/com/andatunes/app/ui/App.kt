@@ -112,7 +112,12 @@ fun App(vm: PlayerViewModel) {
             }
             vm.current?.let { MiniPlayer(vm, it) { expanded = true } }
         }
-        if (expanded && vm.current != null) NowPlaying(vm) { expanded = false }
+        if (expanded && vm.current != null) NowPlaying(vm, onClose = { expanded = false }) { artist ->
+            vm.searchQuery = artist
+            vm.search(artist)
+            screen = "search"
+            expanded = false
+        }
     }
 }
 

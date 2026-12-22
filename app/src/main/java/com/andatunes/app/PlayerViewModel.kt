@@ -34,6 +34,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private val queue = mutableMapOf<String, Track>()
     private val favoriteStore = Favorites(app)
 
+    var searchQuery by mutableStateOf("")
+    var playingFrom by mutableStateOf(""); private set
     var queueList by mutableStateOf<List<Track>>(emptyList()); private set
     var favorites by mutableStateOf(favoriteStore.all()); private set
     var albums by mutableStateOf<List<Album>>(emptyList()); private set
@@ -171,6 +173,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun play(tracks: List<Track>, index: Int) {
         val c = controller ?: return
         // Prefer the offline copy when there is one.
+        playingFrom = when {
+            tracks === results -> "Search"
+            tracks === trending -> "Trending"
+            tracks === albumSongs -> "Album"
+            tracks === favorites -> "Favourites"
+            tracks === downloads -> "Downloads"
+            tracks === phone -> "This phone"
+            else -> "Trending"
+        }
         val offline = downloads.associateBy { it.key }
         val list = tracks.map { offline[it.key] ?: it }
         queue.clear()

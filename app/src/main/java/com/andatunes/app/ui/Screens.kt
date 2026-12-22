@@ -125,10 +125,10 @@ fun TrackList(vm: PlayerViewModel, tracks: List<Track>) {
 
 @Composable
 fun SearchScreen(vm: PlayerViewModel) {
-    var query by rememberSaveable { mutableStateOf("") }
+    val query = vm.searchQuery
     OutlinedTextField(
         value = query,
-        onValueChange = { query = it; vm.search(it) },
+        onValueChange = { vm.searchQuery = it; vm.search(it) },
         placeholder = { Text("Songs and artists on Audius") },
         leadingIcon = { Icon(Icons.Rounded.Search, null) },
         singleLine = true,
