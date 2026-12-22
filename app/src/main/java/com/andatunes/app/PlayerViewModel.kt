@@ -1,0 +1,204 @@
+package com.andatunes.app
+
+import android.app.Application
+import android.content.ComponentName
+import android.net.Uri
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.session.MediaController
+import androidx.media3.session.SessionToken
+import com.andatunes.app.data.AudiusApi
+import com.andatunes.app.data.Downloads
+import com.andatunes.app.data.LocalLibrary
+import com.andatunes.app.data.LyricLine
+import com.andatunes.app.data.LyricsApi
+import com.andatunes.app.data.Track
+import com.andatunes.app.playback.PlayerService
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.guava.await
+import kotlinx.coroutines.launch
+
+class PlayerViewModel(app: Application) : AndroidViewModel(app) {
+    private val store = Downloads(app)
+    private var controller: MediaController? = null
+    private val queue = mutableMapOf<String, Track>()
+
+    var trending by mutableStateOf<List<Track>>(emptyList()); private set
+    var results by mutableStateOf<List<Track>>(emptyList()); private set
+    var phone by mutableStateOf<List<Track>>(emptyList()); private set
+    var downloads by mutableStateOf(store.all()); private set
+    var downloading by mutableStateOf<Set<String>>(emptySet()); private set
+    var loading by mutableStateOf(false); private set
+    var searching by mutableStateOf(false); private set
+    var message by mutableStateOf<String?>(null)
+
+    var current by mutableStateOf<Track?>(null); private set
+    var playing by mutableStateOf(false); private set
+    var positionMs by mutableStateOf(0L); private set
+    var durationMs by mutableStateOf(0L); private set
+    var shuffle by mutableStateOf(false); private set
+    var repeatMode by mutableStateOf(Player.REPEAT_MODE_OFF); private set
+
+    var lyrics by mutableStateOf<List<LyricLine>>(emptyList()); private set
+    var lyricsLoading by mutableStateOf(false); private set
+    private var lyricsJob: Job? = null
+    private var searchJob: Job? = null
+
+    init {
+        viewModelScope.launch {
+            val token = SessionToken(app, ComponentName(app, PlayerService::class.java))
+            val c = MediaController.Builder(app, token).buildAsync().await()
+            controller = c
+            c.addListener(object : Player.Listener {
+                override fun onEvents(player: Player, events: Player.Events) = sync()
+                override fun onPlayerError(error: PlaybackException) {
+                    message = "Could not play this song. Check your connection."
+                }
+            })
+            sync()
+            while (true) {
+                positionMs = c.currentPosition.coerceAtLeast(0)
+                delay(250)
+            }
+        }
+        loadTrending()
+    }
+
+    private fun sync() {
+        val c = controller ?: return
+        playing = c.isPlaying
+        shuffle = c.shuffleModeEnabled
+        repeatMode = c.repeatMode
+        durationMs = c.duration.coerceAtLeast(0)
+        val item = c.currentMediaItem
+        val track = item?.let { queue[it.mediaId] }
+        if (track != current) {
+            current = track
+            loadLyrics(track)
+        }
+    }
+
+    private fun loadLyrics(track: Track?) {
+        lyricsJob?.cancel()
+        lyrics = emptyList()
+        lyricsLoading = track != null
+        if (track == null) return
+        lyricsJob = viewModelScope.launch {
+            lyrics = runCatching { LyricsApi.find(track) }.getOrDefault(emptyList())
+            lyricsLoading = false
+        }
+    }
+
+    fun loadTrending() {
+        viewModelScope.launch {
+            loading = true
+            runCatching { AudiusApi.trending() }
+                .onSuccess { trending = it }
+                .onFailure { message = "Could not load music. Check your connection." }
+            loading = false
+        }
+    }
+
+    fun search(query: String) {
+        searchJob?.cancel()
+        if (query.isBlank()) {
+            results = emptyList()
+            searching = false
+            return
+        }
+        searchJob = viewModelScope.launch {
+            delay(400)
+            searching = true
+            runCatching { AudiusApi.search(query.trim()) }
+                .onSuccess { results = it }
+                .onFailure { message = "Search failed. Check your connection." }
+            searching = false
+        }
+    }
+
+    fun loadPhone() {
+        viewModelScope.launch {
+            phone = runCatching { LocalLibrary.songs(getApplication()) }.getOrDefault(emptyList())
+        }
+    }
+
+    fun play(tracks: List<Track>, index: Int) {
+        val c = controller ?: return
+        // Prefer the offline copy when there is one.
+        val offline = downloads.associateBy { it.key }
+        val list = tracks.map { offline[it.key] ?: it }
+        queue.clear()
+        list.forEach { queue[it.key] = it }
+        c.setMediaItems(list.map(::mediaItem), index, 0)
+        c.prepare()
+        c.play()
+    }
+
+    private fun mediaItem(t: Track): MediaItem {
+        val uri = Uri.parse(t.uri)
+        return MediaItem.Builder()
+            .setMediaId(t.key)
+            .setRequestMetadata(MediaItem.RequestMetadata.Builder().setMediaUri(uri).build())
+            .setMediaMetadata(
+                MediaMetadata.Builder()
+                    .setTitle(t.title).setArtist(t.artist)
+                    .setArtworkUri(t.artwork?.let(Uri::parse))
+                    .build(),
+            )
+            .build()
+    }
+
+    fun toggle() {
+        val c = controller ?: return
+        if (c.isPlaying) c.pause() else {
+            if (c.playbackState == Player.STATE_ENDED) c.seekTo(0)
+            c.prepare()
+            c.play()
+        }
+    }
+
+    fun next() { controller?.seekToNext() }
+    fun previous() { controller?.seekToPrevious() }
+    fun seek(ms: Long) { controller?.seekTo(ms); positionMs = ms }
+    fun toggleShuffle() { controller?.let { it.shuffleModeEnabled = !it.shuffleModeEnabled } }
+    fun cycleRepeat() {
+        controller?.let {
+            it.repeatMode = when (it.repeatMode) {
+                Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
+                Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
+                else -> Player.REPEAT_MODE_OFF
+            }
+        }
+    }
+
+    fun isDownloaded(t: Track) = downloads.any { it.key == t.key }
+
+    fun download(t: Track) {
+        if (t.key in downloading) return
+        viewModelScope.launch {
+            downloading = downloading + t.key
+            runCatching { store.download(t) }
+                .onSuccess { message = "Downloaded ${t.title}" }
+                .onFailure { message = "Download failed: ${it.message}" }
+            downloads = store.all()
+            downloading = downloading - t.key
+        }
+    }
+
+    fun removeDownload(t: Track) {
+        store.remove(t)
+        downloads = store.all()
+    }
+
+    override fun onCleared() {
+        controller?.release()
+    }
+}
