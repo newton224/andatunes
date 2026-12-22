@@ -36,7 +36,7 @@ fun PageHeader(title: String, page: Int, pages: Int, action: @Composable () -> U
                 repeat(pages) {
                     Box(
                         Modifier.size(if (it == page) 14.dp else 5.dp, 5.dp).clip(CircleShape)
-                            .background(if (it == page) Ink else Muted),
+                            .background(if (it == page) Coral else Muted.copy(alpha = 0.4f)),
                     )
                 }
             }
@@ -51,7 +51,7 @@ fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
         if (onSeeAll != null) Text(
             "See all  ›", Modifier.clickable(onClick = onSeeAll).padding(8.dp),
-            color = Muted, style = MaterialTheme.typography.labelLarge,
+            color = Accent, style = MaterialTheme.typography.labelLarge,
         )
     }
 }
@@ -59,8 +59,8 @@ fun SectionTitle(title: String, onSeeAll: (() -> Unit)? = null) {
 @Composable
 fun Artwork(url: String?, size: Dp, modifier: Modifier = Modifier, lift: Dp = 8.dp) {
     val shape = RoundedCornerShape(size / 8)
-    Box(modifier.size(size).shadow(lift, shape).clip(shape).background(Soft), Alignment.Center) {
-        Icon(Icons.Rounded.MusicNote, null, Modifier.size(size / 2), Muted)
+    Box(modifier.size(size).shadow(lift, shape).clip(shape).background(Card), Alignment.Center) {
+        Icon(Icons.Rounded.MusicNote, null, Modifier.size(size / 2), Teal)
         AsyncImage(url, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }
@@ -96,7 +96,7 @@ fun TrackMenu(vm: PlayerViewModel, track: Track, extra: @Composable ((() -> Unit
             if (track.key in vm.downloading) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             else Text("••", color = Muted, fontWeight = FontWeight.Bold)
         }
-        DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Color.White) {
+        DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Card) {
             val close = { open = false }
             extra(close)
             DropdownMenuItem(
@@ -121,7 +121,7 @@ fun TrackMenu(vm: PlayerViewModel, track: Track, extra: @Composable ((() -> Unit
 }
 
 @Composable
-fun Loading() = Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Ink) }
+fun Loading() = Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Teal) }
 
 @Composable
 fun Empty(text: String, action: String? = null, onAction: () -> Unit = {}) {

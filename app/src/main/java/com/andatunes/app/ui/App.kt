@@ -59,7 +59,7 @@ fun App(vm: PlayerViewModel) {
     val pager = rememberPagerState { 2 }
     BackHandler(screen.isNotEmpty()) { screen = if (screen == "album") "albums" else "" }
 
-    Box(Modifier.fillMaxSize().background(Color.White)) {
+    Box(Modifier.fillMaxSize().background(Cream)) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 // The pager stays in place so the other screens return to the same spot.
@@ -77,7 +77,7 @@ fun App(vm: PlayerViewModel) {
                         } else Library(vm)
                     }
                 }
-                if (screen.isNotEmpty()) Column(Modifier.fillMaxSize().background(Color.White)) {
+                if (screen.isNotEmpty()) Column(Modifier.fillMaxSize().background(Cream)) {
                     val title = when (screen) {
                         "search" -> "Search"
                         "songs" -> "Song List"
@@ -126,13 +126,13 @@ private fun MiniPlayer(vm: PlayerViewModel, track: Track, onOpen: () -> Unit) {
         modifier = Modifier.padding(16.dp, 8.dp).shadow(12.dp, shape).clickable(onClick = onOpen),
     ) {
         Row(Modifier.fillMaxWidth().padding(16.dp, 10.dp, 8.dp, 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.GraphicEq, null, tint = Accent)
+            Icon(Icons.Rounded.GraphicEq, null, tint = Teal)
             Artwork(track.artwork, 44.dp, Modifier.padding(start = 12.dp).size(44.dp), 0.dp)
             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
                 Text(
                     track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodySmall, color = Muted,
+                    style = MaterialTheme.typography.bodySmall, color = MutedOnDark,
                 )
             }
             IconButton(onClick = vm::previous) { Icon(Icons.Rounded.SkipPrevious, "Previous") }
@@ -140,7 +140,7 @@ private fun MiniPlayer(vm: PlayerViewModel, track: Track, onOpen: () -> Unit) {
                 onClick = vm::toggle,
                 modifier = Modifier.size(36.dp),
                 shape = CircleShape,
-                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Color.White, contentColor = Ink),
+                colors = IconButtonDefaults.filledIconButtonColors(containerColor = Coral, contentColor = Color.White),
             ) {
                 Icon(if (vm.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause")
             }

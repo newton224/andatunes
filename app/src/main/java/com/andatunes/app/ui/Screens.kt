@@ -82,7 +82,7 @@ private fun Banner(vm: PlayerViewModel, tracks: List<Track>) {
             AsyncImage(tracks[i].artwork, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.75f))))
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, Ink.copy(alpha = 0.9f))))
                     .padding(16.dp, 24.dp, 16.dp, 12.dp),
             ) {
                 Text(tracks[i].title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)

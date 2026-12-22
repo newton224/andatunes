@@ -83,7 +83,7 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit) {
                 IconButton(onClick = { vm.toggleFavorite(track) }) {
                     Icon(
                         if (loved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        "Favourite", tint = if (loved) Accent else Muted,
+                        "Favourite", tint = if (loved) Coral else Muted,
                     )
                 }
             }
@@ -100,7 +100,11 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit) {
                     )
                 }
                 IconButton(onClick = vm::previous) { Icon(Icons.Rounded.SkipPrevious, "Previous", Modifier.size(36.dp)) }
-                FilledIconButton(onClick = vm::toggle, modifier = Modifier.size(68.dp)) {
+                FilledIconButton(
+                    onClick = vm::toggle,
+                    modifier = Modifier.size(68.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(containerColor = Coral, contentColor = Color.White),
+                ) {
                     Icon(if (vm.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause", Modifier.size(40.dp))
                 }
                 IconButton(onClick = vm::next) { Icon(Icons.Rounded.SkipNext, "Next", Modifier.size(36.dp)) }
@@ -109,11 +113,11 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit) {
         }
     }
 
-    if (showQueue) ModalBottomSheet(onDismissRequest = { showQueue = false }, containerColor = Color.White) {
+    if (showQueue) ModalBottomSheet(onDismissRequest = { showQueue = false }, containerColor = Cream) {
         Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("Queue", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             IconButton(onClick = vm::toggleShuffle) {
-                Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (vm.shuffle) Accent else Ink)
+                Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (vm.shuffle) Coral else Ink)
             }
         }
         LazyColumn {
@@ -141,7 +145,7 @@ private fun Cover(vm: PlayerViewModel, track: Track) {
         Canvas(Modifier.align(Alignment.CenterStart).offset(x = 32.dp + size * 0.22f).size(size * 0.86f)) {
             drawCircle(Ink)
             for (ring in 1..4) drawCircle(Color.White.copy(alpha = 0.08f), this.size.minDimension * (0.18f + ring * 0.065f), style = Stroke(1.dp.toPx()))
-            drawCircle(Accent, this.size.minDimension * 0.16f)
+            drawCircle(Coral, this.size.minDimension * 0.16f)
         }
         Artwork(track.artwork, size, Modifier.align(Alignment.CenterStart).offset(x = 32.dp), 24.dp)
         if (next != null) Artwork(
@@ -189,10 +193,10 @@ private fun Progress(vm: PlayerViewModel, track: Track) {
             }
             val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
             val head = size.width * fraction
-            drawPath(path, Color(0xFFDCDCE2), style = stroke)
-            clipRect(right = head) { drawPath(path, Ink, style = stroke) }
+            drawPath(path, Ink.copy(alpha = 0.15f), style = stroke)
+            clipRect(right = head) { drawPath(path, Teal, style = stroke) }
             val knob = Offset(head, waveY(head))
-            drawCircle(Ink, 7.dp.toPx(), knob)
+            drawCircle(Teal, 7.dp.toPx(), knob)
             drawCircle(Color.White, 2.5.dp.toPx(), knob)
         }
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -206,7 +210,7 @@ private fun Progress(vm: PlayerViewModel, track: Track) {
 private fun Lyrics(vm: PlayerViewModel) {
     val lines = vm.lyrics
     when {
-        vm.lyricsLoading -> CircularProgressIndicator(color = Ink)
+        vm.lyricsLoading -> CircularProgressIndicator(color = Teal)
         lines.isEmpty() -> Text("No lyrics found for this song.", color = Muted)
         else -> {
             val state = rememberLazyListState()
