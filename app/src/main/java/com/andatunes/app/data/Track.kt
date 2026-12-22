@@ -4,6 +4,8 @@ import org.json.JSONObject
 
 enum class Source { AUDIUS, PHONE }
 
+data class Album(val id: String, val title: String, val artist: String, val artwork: String?)
+
 data class Track(
     val id: String,
     val title: String,

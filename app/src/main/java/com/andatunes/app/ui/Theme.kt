@@ -1,26 +1,22 @@
 package com.andatunes.app.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 
-private val Coral = Color(0xFFFF5A3D)
+val Ink = Color(0xFF1E1E22)
+val Muted = Color(0xFFA5A5AD)
+val Accent = Color(0xFFF0455A)
+val Soft = Color(0xFFF2F2F5)
 
 @Composable
 fun AndatunesTheme(content: @Composable () -> Unit) {
-    val colors = if (isSystemInDarkTheme()) {
-        darkColorScheme(
-            primary = Coral, onPrimary = Color.White, background = Color.Black, surface = Color.Black,
-            surfaceContainer = Color(0xFF161618), secondaryContainer = Color(0xFF3A1D18),
-        )
-    } else {
-        lightColorScheme(
-            primary = Coral, onPrimary = Color.White, background = Color.White, surface = Color.White,
-            surfaceContainer = Color(0xFFF4F4F6), secondaryContainer = Color(0xFFFFE0DA),
-        )
-    }
+    val colors = lightColorScheme(
+        primary = Ink, onPrimary = Color.White,
+        background = Color.White, onBackground = Ink,
+        surface = Color.White, onSurface = Ink, onSurfaceVariant = Muted,
+        surfaceContainer = Color.White, secondaryContainer = Soft, onSecondaryContainer = Ink,
+    )
     MaterialTheme(colorScheme = colors, content = content)
 }

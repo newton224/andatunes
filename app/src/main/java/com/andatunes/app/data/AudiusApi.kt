@@ -14,6 +14,22 @@ object AudiusApi {
     suspend fun search(query: String): List<Track> =
         fetch("$BASE/tracks/search?query=${Http.encode(query)}&$APP&limit=50")
 
+    suspend fun albums(): List<Album> = withContext(Dispatchers.IO) {
+        val data = JSONObject(Http.text("$BASE/playlists/trending?type=album&$APP&limit=20")).getJSONArray("data")
+        (0 until data.length()).mapNotNull { i ->
+            val o = data.getJSONObject(i)
+            val id = o.optString("id").ifEmpty { return@mapNotNull null }
+            Album(
+                id = id,
+                title = o.optString("playlist_name"),
+                artist = o.optJSONObject("user")?.optString("name").orEmpty(),
+                artwork = o.optJSONObject("artwork")?.optString("480x480")?.ifEmpty { null },
+            )
+        }
+    }
+
+    suspend fun albumTracks(id: String): List<Track> = fetch("$BASE/playlists/$id/tracks?$APP")
+
     fun downloadUrl(id: String) = "$BASE/tracks/$id/download?$APP"
 
     private suspend fun fetch(url: String): List<Track> = withContext(Dispatchers.IO) {

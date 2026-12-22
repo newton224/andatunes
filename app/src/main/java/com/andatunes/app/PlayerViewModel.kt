@@ -14,7 +14,9 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.andatunes.app.data.Album
 import com.andatunes.app.data.AudiusApi
+import com.andatunes.app.data.Favorites
 import com.andatunes.app.data.Downloads
 import com.andatunes.app.data.LocalLibrary
 import com.andatunes.app.data.LyricLine
@@ -30,6 +32,14 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     private val store = Downloads(app)
     private var controller: MediaController? = null
     private val queue = mutableMapOf<String, Track>()
+    private val favoriteStore = Favorites(app)
+
+    var queueList by mutableStateOf<List<Track>>(emptyList()); private set
+    var favorites by mutableStateOf(favoriteStore.all()); private set
+    var albums by mutableStateOf<List<Album>>(emptyList()); private set
+    var albumSongs by mutableStateOf<List<Track>>(emptyList()); private set
+    var albumLoading by mutableStateOf(false); private set
+    private var albumJob: Job? = null
 
     var trending by mutableStateOf<List<Track>>(emptyList()); private set
     var results by mutableStateOf<List<Track>>(emptyList()); private set
@@ -105,6 +115,34 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 .onFailure { message = "Could not load music. Check your connection." }
             loading = false
         }
+        viewModelScope.launch { runCatching { AudiusApi.albums() }.onSuccess { albums = it } }
+    }
+
+    fun openAlbum(album: Album) {
+        albumJob?.cancel()
+        albumSongs = emptyList()
+        albumLoading = true
+        albumJob = viewModelScope.launch {
+            runCatching { AudiusApi.albumTracks(album.id) }
+                .onSuccess { albumSongs = it }
+                .onFailure { message = "Could not load this album." }
+            albumLoading = false
+        }
+    }
+
+    fun isFavorite(t: Track) = favorites.any { it.key == t.key }
+
+    fun toggleFavorite(t: Track) {
+        favorites = if (isFavorite(t)) favorites.filterNot { it.key == t.key } else listOf(t) + favorites
+        favoriteStore.save(favorites)
+    }
+
+    fun jumpTo(index: Int) {
+        controller?.run {
+            seekTo(index, 0)
+            prepare()
+            play()
+        }
     }
 
     fun search(query: String) {
@@ -137,6 +175,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         val list = tracks.map { offline[it.key] ?: it }
         queue.clear()
         list.forEach { queue[it.key] = it }
+        queueList = list
         c.setMediaItems(list.map(::mediaItem), index, 0)
         c.prepare()
         c.play()
