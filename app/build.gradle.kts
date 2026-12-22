@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -5,7 +7,7 @@ plugins {
 }
 
 // Sign-in identifiers, see auth.properties in the project root.
-val auth = java.util.Properties().apply {
+val auth = Properties().apply {
     rootProject.file("auth.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
 }
 fun auth(name: String) = auth.getProperty(name, "").trim()
