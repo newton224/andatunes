@@ -2,10 +2,7 @@ package com.andatunes.app.ui
 
 import android.app.Activity
 import android.content.Context
-import android.content.Intent
 import android.media.AudioManager
-import android.os.Build
-import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -78,11 +75,12 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
         scope.launch { pager.animateScrollToPage(1 - pager.currentPage) }
     }
     var showQueue by remember { mutableStateOf(false) }
+    var showOutput by remember { mutableStateOf(false) }
     BackHandler { if (showLyrics) toggleLyrics() else onClose() }
     LightStatusIcons()
 
     // The empty pointerInput stops taps reaching the screen behind.
-    Box(Modifier.fillMaxSize().background(Ink).pointerInput(Unit) { detectTapGestures { } }) {
+    Box(Modifier.fillMaxSize().background(DarkTeal).pointerInput(Unit) { detectTapGestures { } }) {
         Backdrop(track)
         Column(Modifier.fillMaxSize()) {
             var pulled by remember { mutableFloatStateOf(0f) }
@@ -100,8 +98,10 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
                 }
 
                 Column(
-                    Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().clickable(onClick = onClose)
-                        .padding(8.dp),
+                    Modifier.align(Alignment.TopCenter).fillMaxWidth()
+                        // Shade so the icons stay readable on bright covers.
+                        .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.7f), Color.Transparent)))
+                        .statusBarsPadding().clickable(onClick = onClose).padding(8.dp).padding(bottom = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.size(40.dp, 5.dp).clip(CircleShape).background(Faded))
@@ -189,37 +189,14 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
                     track, showLyrics,
                     onLyrics = ::toggleLyrics,
                     onArtist = { onArtist(track.artist) },
+                    onOutput = { showOutput = true },
                 )
             }
         }
     }
 
-    if (showQueue) ModalBottomSheet(onDismissRequest = { showQueue = false }, containerColor = Cream) {
-        Row(Modifier.padding(horizontal = 24.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Queue", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            IconButton(onClick = vm::toggleShuffle) {
-                Icon(Icons.Rounded.Shuffle, "Shuffle", tint = if (vm.shuffle) Coral else Muted)
-            }
-            IconButton(onClick = vm::cycleRepeat) {
-                Icon(
-                    if (vm.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                    "Repeat", tint = if (vm.repeatMode == Player.REPEAT_MODE_OFF) Muted else Coral,
-                )
-            }
-        }
-        LazyColumn {
-            itemsIndexed(vm.queueList) { i, item ->
-                ListItem(
-                    headlineContent = {
-                        Text(item.title, maxLines = 1, color = if (item.key == track.key) Accent else Ink)
-                    },
-                    supportingContent = { Text(item.artist, maxLines = 1, color = Muted) },
-                    leadingContent = { Artwork(item.artwork, 44.dp) },
-                    modifier = Modifier.clickable { vm.jumpTo(i) },
-                )
-            }
-        }
-    }
+    if (showQueue) QueueSheet(vm) { showQueue = false }
+    if (showOutput) OutputSheet { showOutput = false }
 }
 
 /** White status bar icons while the dark player is open. */
@@ -246,7 +223,7 @@ private fun Backdrop(track: Track) {
         ImageRequest.Builder(context).data(track.artwork).size(12).allowHardware(false).build(),
         null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, filterQuality = FilterQuality.High,
     )
-    Box(Modifier.fillMaxSize().background(Ink.copy(alpha = 0.65f)))
+    Box(Modifier.fillMaxSize().background(DarkTeal.copy(alpha = 0.65f)))
 }
 
 /** Large cover that fades out into the backdrop. */
@@ -295,7 +272,7 @@ private fun Bar(value: Float, fill: Color, modifier: Modifier, onDrag: (Float) -
             },
         Alignment.CenterStart,
     ) {
-        Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Rail)) {
+        Box(Modifier.fillMaxWidth().height(8.dp).clip(CircleShape).background(Color.Gray.copy(alpha = 0.35f))) {
             Box(Modifier.fillMaxWidth(value.coerceIn(0f, 1f)).fillMaxHeight().background(fill))
         }
     }
@@ -354,7 +331,7 @@ private fun Progress(vm: PlayerViewModel, track: Track) {
 
 /** Controls the phone's media volume. */
 @Composable
-private fun Volume() {
+fun Volume(tint: Color = Faded) {
     val context = LocalContext.current
     val audio = remember { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
     val max = remember { audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC).coerceAtLeast(1) }
@@ -373,21 +350,19 @@ private fun Volume() {
         runCatching { audio.setStreamVolume(AudioManager.STREAM_MUSIC, Math.round(v * max), 0) }
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.AutoMirrored.Rounded.VolumeDown, null, tint = Faded)
+        Icon(Icons.AutoMirrored.Rounded.VolumeDown, null, tint = tint)
         Bar(level, Coral, Modifier.weight(1f).padding(horizontal = 16.dp), { touching = true; set(it) }) {
             set(it)
             touching = false
         }
-        Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = Faded)
+        Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = tint)
     }
 }
 
 @Composable
-private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onArtist: () -> Unit) {
+private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onArtist: () -> Unit, onOutput: () -> Unit) {
     val context = LocalContext.current
-    val phone = remember {
-        Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
-    }
+    val phone = remember { deviceName(context) }
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp),
         Arrangement.SpaceBetween,
@@ -397,11 +372,7 @@ private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onAr
             Icon(Icons.Rounded.Lyrics, "Lyrics", tint = if (lyricsOpen) Coral else Color.White)
         }
         Row(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.15f))) {
-            // Opens Bluetooth settings to pick a speaker or headphones.
-            IconButton(
-                onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS)) } },
-                Modifier.width(64.dp),
-            ) { Icon(Icons.Rounded.PhoneAndroid, "Output device", tint = Color.White) }
+            IconButton(onClick = onOutput, Modifier.width(64.dp)) { Icon(Icons.Rounded.PhoneAndroid, "Output device", tint = Color.White) }
             IconButton(onClick = onArtist, Modifier.width(64.dp), enabled = track.source == Source.AUDIUS) {
                 Icon(
                     Icons.Rounded.Person, "More from this artist",

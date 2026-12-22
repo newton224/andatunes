@@ -72,7 +72,7 @@ private fun Intro(onDone: () -> Unit) {
         HorizontalPager(pager, Modifier.weight(1f)) { page ->
             val slide = slides[page]
             Column(Modifier.fillMaxSize(), Arrangement.Center, Alignment.CenterHorizontally) {
-                Box(Modifier.size(180.dp).clip(CircleShape).background(Ink), Alignment.Center) {
+                Box(Modifier.size(180.dp).clip(CircleShape).background(DarkTeal), Alignment.Center) {
                     Icon(slide.icon, null, Modifier.size(88.dp), Coral)
                 }
                 Text(

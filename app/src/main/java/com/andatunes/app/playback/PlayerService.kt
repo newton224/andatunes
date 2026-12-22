@@ -1,5 +1,11 @@
 package com.andatunes.app.playback
 
+import com.andatunes.app.data.Stats
+import com.andatunes.app.data.Prefs
+import androidx.media3.common.Player
+import android.os.Looper
+import android.os.Handler
+import android.content.SharedPreferences
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
@@ -15,9 +21,34 @@ import com.google.common.util.concurrent.ListenableFuture
 /** Keeps music playing in the background and shows the media notification. */
 class PlayerService : MediaSessionService() {
     private var session: MediaSession? = null
+    private val clock = Handler(Looper.getMainLooper())
+    private var countingId: String? = null
+    private var heardMs = 0L
+    private var counted = false
+    private var apply: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    private fun record(player: Player) {
+        val item = player.currentMediaItem ?: return
+        if (!player.isPlaying || !Prefs.history) return
+        if (item.mediaId != countingId) {
+            countingId = item.mediaId
+            heardMs = 0
+            counted = false
+        }
+        heardMs += TICK
+        // A song counts as played after 30 seconds.
+        val newPlay = !counted && heardMs >= 30_000
+        if (newPlay) counted = true
+        val data = item.mediaMetadata
+        Stats.add(
+            this, item.mediaId, data.title?.toString().orEmpty(), data.artist?.toString().orEmpty(),
+            data.artworkUri?.toString(), TICK, newPlay,
+        )
+    }
 
     override fun onCreate() {
         super.onCreate()
+        Prefs.init(this)
         val audio = AudioAttributes.Builder()
             .setUsage(C.USAGE_MEDIA)
             .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
@@ -27,6 +58,19 @@ class PlayerService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        apply = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            player.skipSilenceEnabled = Prefs.skipSilence
+            player.setPlaybackSpeed(Prefs.speed)
+        }.also {
+            Prefs.store.registerOnSharedPreferenceChangeListener(it)
+            it.onSharedPreferenceChanged(Prefs.store, null)
+        }
+        clock.post(object : Runnable {
+            override fun run() {
+                record(player)
+                clock.postDelayed(this, TICK)
+            }
+        })
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
@@ -48,11 +92,17 @@ class PlayerService : MediaSessionService() {
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
 
     override fun onDestroy() {
+        clock.removeCallbacksAndMessages(null)
+        apply?.let { Prefs.store.unregisterOnSharedPreferenceChangeListener(it) }
         session?.run {
             player.release()
             release()
         }
         session = null
         super.onDestroy()
+    }
+
+    private companion object {
+        const val TICK = 5_000L
     }
 }

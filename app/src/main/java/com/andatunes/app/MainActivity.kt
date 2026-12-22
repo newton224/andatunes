@@ -1,5 +1,6 @@
 package com.andatunes.app
 
+import com.andatunes.app.data.Prefs
 import android.os.Bundle
 import android.graphics.Color
 import androidx.activity.ComponentActivity
@@ -18,6 +19,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Prefs.init(this)
         enableEdgeToEdge(
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),

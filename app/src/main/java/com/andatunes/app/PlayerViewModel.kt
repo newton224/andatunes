@@ -1,5 +1,8 @@
 package com.andatunes.app
 
+import com.andatunes.app.data.Source
+import com.andatunes.app.data.Prefs
+import android.net.ConnectivityManager
 import android.app.Application
 import android.content.ComponentName
 import android.net.Uri
@@ -96,6 +99,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             current = track
             loadLyrics(track)
         }
+        currentIndex = c.currentMediaItemIndex
+        if (Prefs.autoplay && track != null && c.repeatMode == Player.REPEAT_MODE_OFF &&
+            currentIndex == c.mediaItemCount - 1
+        ) extendQueue(track)
     }
 
     private fun loadLyrics(track: Track?) {
@@ -139,6 +146,57 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         favoriteStore.save(favorites)
     }
 
+    var currentIndex by mutableStateOf(0); private set
+    private var extending = false
+
+    /** AutoPlay: add more music when the queue reaches its last song. */
+    private fun extendQueue(last: Track) {
+        if (extending) return
+        extending = true
+        viewModelScope.launch {
+            val more = runCatching {
+                val byArtist = if (last.source == Source.AUDIUS) AudiusApi.search(last.artist) else emptyList()
+                (byArtist.take(5) + trending.shuffled()).distinctBy { it.key }
+                    .filter { it.key !in queue }.take(10)
+            }.getOrDefault(emptyList())
+            controller?.let { c ->
+                more.forEach { queue[it.key] = it }
+                queueList = queueList + more
+                c.addMediaItems(more.map(::mediaItem))
+            }
+            extending = false
+        }
+    }
+
+    fun toggleAutoplay() {
+        Prefs.autoplay = !Prefs.autoplay
+        sync()
+    }
+
+    fun removeFromQueue(index: Int) {
+        val c = controller ?: return
+        if (index !in queueList.indices) return
+        queueList = queueList.filterIndexed { i, _ -> i != index }
+        c.removeMediaItem(index)
+    }
+
+    fun moveUp(index: Int) {
+        val c = controller ?: return
+        if (index !in 1 until queueList.size) return
+        queueList = queueList.toMutableList().apply { add(index - 1, removeAt(index)) }
+        c.moveMediaItem(index, index - 1)
+    }
+
+    fun removeAllDownloads() {
+        downloads.forEach { store.remove(it) }
+        downloads = store.all()
+        message = "Downloads removed"
+    }
+
+    fun reloadSaved() {
+        favorites = favoriteStore.all()
+    }
+
     fun jumpTo(index: Int) {
         controller?.run {
             seekTo(index, 0)
@@ -167,6 +225,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun loadPhone() {
         viewModelScope.launch {
             phone = runCatching { LocalLibrary.songs(getApplication()) }.getOrDefault(emptyList())
+                .filter { !Prefs.hideShort || it.durationSec >= 30 }
         }
     }
 
@@ -233,6 +292,11 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun download(t: Track) {
         if (t.key in downloading) return
+        val network = getApplication<Application>().getSystemService(ConnectivityManager::class.java)
+        if (Prefs.wifiOnly && network.isActiveNetworkMetered) {
+            message = "Downloads are set to Wi-Fi only"
+            return
+        }
         viewModelScope.launch {
             downloading = downloading + t.key
             runCatching { store.download(t) }

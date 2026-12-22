@@ -58,7 +58,15 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
     }
 
     val pager = rememberPagerState { 2 }
-    BackHandler(screen.isNotEmpty()) { screen = if (screen == "album") "albums" else "" }
+    fun back() {
+        screen = when {
+            screen == "album" -> "albums"
+            screen == "settings" -> "profile"
+            screen.startsWith("settings/") -> "settings"
+            else -> ""
+        }
+    }
+    BackHandler(screen.isNotEmpty()) { back() }
 
     Box(Modifier.fillMaxSize().background(Cream)) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
@@ -86,10 +94,12 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
                         "songs" -> "Song List"
                         "albums" -> "New Albums"
                         "profile" -> "Profile"
-                        else -> albumTitle
+                        "settings" -> "Settings"
+                        "album" -> albumTitle
+                        else -> screen.removePrefix("settings/")
                     }
                     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        IconButton(onClick = { screen = if (screen == "album") "albums" else "" }) {
+                        IconButton(onClick = { back() }) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Back")
                         }
                         Text(
@@ -100,13 +110,16 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
                     when (screen) {
                         "search" -> SearchScreen(vm)
                         "songs" -> TrackList(vm, vm.trending)
-                        "profile" -> ProfileScreen(account)
+                        "profile" -> ProfileScreen(account) { screen = "settings" }
+                        "settings" -> SettingsList { screen = "settings/$it" }
                         "albums" -> AlbumGrid(vm) { album ->
                             albumTitle = album.title
                             vm.openAlbum(album)
                             screen = "album"
                         }
-                        else -> when {
+                        else -> if (screen.startsWith("settings/")) {
+                            SettingsPage(screen.removePrefix("settings/"), vm, account)
+                        } else when {
                             vm.albumLoading -> Loading()
                             vm.albumSongs.isEmpty() -> Empty("No songs available in this album.")
                             else -> TrackList(vm, vm.albumSongs)
@@ -130,7 +143,7 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
 private fun MiniPlayer(vm: PlayerViewModel, track: Track, onOpen: () -> Unit) {
     val shape = RoundedCornerShape(28.dp)
     Surface(
-        color = Ink,
+        color = DarkTeal,
         contentColor = Color.White,
         shape = shape,
         modifier = Modifier.padding(16.dp, 8.dp).shadow(12.dp, shape).clickable(onClick = onOpen),

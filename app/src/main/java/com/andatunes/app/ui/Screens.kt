@@ -1,5 +1,6 @@
 package com.andatunes.app.ui
 
+import com.andatunes.app.data.Prefs
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -70,19 +71,20 @@ fun Home(vm: PlayerViewModel, onSeeAll: (String) -> Unit, onAlbum: (Album) -> Un
 private fun Banner(vm: PlayerViewModel, tracks: List<Track>) {
     val pager = rememberPagerState { tracks.size }
     LaunchedEffect(pager.settledPage) {
+        if (!Prefs.autoBanner) return@LaunchedEffect
         delay(5000)
         pager.animateScrollToPage((pager.settledPage + 1) % tracks.size)
     }
     HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 12.dp) { i ->
         val shape = RoundedCornerShape(20.dp)
         Box(
-            Modifier.fillMaxWidth().height(150.dp).shadow(10.dp, shape).clip(shape).background(Ink)
+            Modifier.fillMaxWidth().height(150.dp).shadow(10.dp, shape).clip(shape).background(DarkTeal)
                 .clickable { vm.play(tracks, i) },
         ) {
             AsyncImage(tracks[i].artwork, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, Ink.copy(alpha = 0.9f))))
+                    .background(Brush.verticalGradient(listOf(Color.Transparent, DarkTeal.copy(alpha = 0.9f))))
                     .padding(16.dp, 24.dp, 16.dp, 12.dp),
             ) {
                 Text(tracks[i].title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
