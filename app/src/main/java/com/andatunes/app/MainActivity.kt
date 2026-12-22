@@ -8,10 +8,13 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import com.andatunes.app.ui.AndatunesTheme
-import com.andatunes.app.ui.App
+import com.andatunes.app.account.AccountViewModel
+import com.andatunes.app.ui.Root
 
 class MainActivity : ComponentActivity() {
     private val vm: PlayerViewModel by viewModels()
+
+    private val account: AccountViewModel by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -19,6 +22,6 @@ class MainActivity : ComponentActivity() {
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
-        setContent { AndatunesTheme { App(vm) } }
+        setContent { AndatunesTheme { Root(vm, account) } }
     }
 }

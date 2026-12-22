@@ -29,12 +29,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.andatunes.app.PlayerViewModel
+import com.andatunes.app.account.AccountViewModel
 import com.andatunes.app.data.Track
 import kotlinx.coroutines.launch
 
 @Composable
-fun App(vm: PlayerViewModel) {
-    // "", "search", "songs", "albums" or "album"
+fun App(vm: PlayerViewModel, account: AccountViewModel) {
+    // "", "search", "songs", "albums", "album" or "profile"
     var screen by rememberSaveable { mutableStateOf("") }
     var albumTitle by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(false) }
@@ -66,6 +67,8 @@ fun App(vm: PlayerViewModel) {
                 HorizontalPager(pager) { page ->
                     Column(Modifier.fillMaxSize()) {
                         PageHeader(if (page == 0) "Music" else "Library", page, 2) {
+                            Avatar(account.photo, 40.dp, Modifier.clickable { screen = "profile" })
+                            Spacer(Modifier.width(8.dp))
                             FilledIconButton(onClick = { screen = "search" }) {
                                 Icon(Icons.Rounded.Search, "Search")
                             }
@@ -82,6 +85,7 @@ fun App(vm: PlayerViewModel) {
                         "search" -> "Search"
                         "songs" -> "Song List"
                         "albums" -> "New Albums"
+                        "profile" -> "Profile"
                         else -> albumTitle
                     }
                     Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -96,6 +100,7 @@ fun App(vm: PlayerViewModel) {
                     when (screen) {
                         "search" -> SearchScreen(vm)
                         "songs" -> TrackList(vm, vm.trending)
+                        "profile" -> ProfileScreen(account)
                         "albums" -> AlbumGrid(vm) { album ->
                             albumTitle = album.title
                             vm.openAlbum(album)

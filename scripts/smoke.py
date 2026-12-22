@@ -1,0 +1,77 @@
+import re
+import subprocess
+import sys
+import time
+
+PACKAGE = "com.andatunes.app"
+
+
+def adb(*args, binary=False):
+    out = subprocess.run(["adb", *args], capture_output=True, timeout=120).stdout
+    return out if binary else out.decode(errors="replace")
+
+
+def screen():
+    adb("shell", "uiautomator", "dump", "/sdcard/ui.xml")
+    return adb("shell", "cat", "/sdcard/ui.xml")
+
+
+def tap(label, wait=3):
+    for _ in range(10):
+        for node in re.findall(r"<node [^>]*>", screen()):
+            if f'text="{label}"' in node or f'content-desc="{label}"' in node:
+                x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
+                adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+                time.sleep(wait)
+                return
+        # An emulator sometimes shows its own "not responding" box.
+        if "isn't responding" in screen():
+            tap("Wait")
+        time.sleep(2)
+    shot("failed")
+    sys.exit(f"Could not find '{label}' on screen")
+
+
+def shot(name):
+    with open(f"shots/{name}.png", "wb") as f:
+        f.write(adb("exec-out", "screencap", "-p", binary=True))
+
+
+adb("install", "-g", "app/build/outputs/apk/debug/app-debug.apk")
+adb("logcat", "-c")
+try:
+    adb("shell", "am", "start", "-n", f"{PACKAGE}/.MainActivity")
+    time.sleep(12)
+    shot("1-intro")
+    tap("Next")
+    tap("Next")
+    tap("Get started")
+    shot("2-login")
+    tap("Skip")
+    time.sleep(10)
+    shot("3-home")
+    tap("Profile")
+    shot("4-profile")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    tap("Song List", wait=1)
+    adb("shell", "input", "swipe", "500", "1600", "500", "500", "400")
+    time.sleep(3)
+    size = re.search(r"(\d+)x(\d+)", adb("shell", "wm", "size"))
+    width, height = map(int, size.groups())
+    adb("shell", "input", "tap", str(width // 2), str(height // 2))
+    time.sleep(10)
+    shot("5-playing")
+    # Open the full player by tapping the mini player.
+    adb("shell", "input", "tap", str(width // 4), str(int(height * 0.9)))
+    time.sleep(6)
+    shot("6-player")
+finally:
+    log = adb("logcat", "-d")
+    crashed = "FATAL EXCEPTION" in log and PACKAGE in log
+    for line in log.splitlines():
+        if "AndroidRuntime" in line:
+            print(line)
+    if crashed:
+        sys.exit("The app crashed")
+print("No crashes")
