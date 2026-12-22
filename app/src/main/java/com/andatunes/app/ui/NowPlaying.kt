@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.clickable
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
@@ -30,21 +33,25 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.media3.common.Player
 import coil.compose.AsyncImage
@@ -53,6 +60,9 @@ import com.andatunes.app.PlayerViewModel
 import com.andatunes.app.data.Source
 import com.andatunes.app.data.Track
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlin.math.PI
+import kotlin.math.sin
 
 private val Faded = Color.White.copy(alpha = 0.6f)
 private val Rail = Color.White.copy(alpha = 0.2f)
@@ -61,9 +71,14 @@ private val Rail = Color.White.copy(alpha = 0.2f)
 @Composable
 fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> Unit) {
     val track = vm.current ?: return
-    var showLyrics by remember { mutableStateOf(false) }
+    val pager = rememberPagerState { 2 }
+    val scope = rememberCoroutineScope()
+    val showLyrics = pager.currentPage == 1
+    fun toggleLyrics() {
+        scope.launch { pager.animateScrollToPage(1 - pager.currentPage) }
+    }
     var showQueue by remember { mutableStateOf(false) }
-    BackHandler { if (showLyrics) showLyrics = false else onClose() }
+    BackHandler { if (showLyrics) toggleLyrics() else onClose() }
     LightStatusIcons()
 
     // The empty pointerInput stops taps reaching the screen behind.
@@ -79,8 +94,10 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
                     ) { _, amount -> pulled += amount }
                 },
             ) {
-                if (showLyrics) Lyrics(vm, Modifier.statusBarsPadding().padding(32.dp, 56.dp, 32.dp, 0.dp))
-                else Cover(track)
+                HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
+                    if (page == 0) Cover(track)
+                    else Lyrics(vm, Modifier.statusBarsPadding().padding(32.dp, 56.dp, 32.dp, 0.dp))
+                }
 
                 Column(
                     Modifier.align(Alignment.TopCenter).fillMaxWidth().statusBarsPadding().clickable(onClick = onClose)
@@ -99,12 +116,17 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
-                            track.title, Modifier.basicMarquee(), maxLines = 1, color = Color.White,
+                            track.title.uppercase(), Modifier.basicMarquee(), maxLines = 1, color = Color.White,
                             style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                            letterSpacing = 4.sp,
                         )
-                        Text(
-                            track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Faded,
-                            style = MaterialTheme.typography.titleMedium,
+                        Text(track.artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Faded)
+                    }
+                    val loved = vm.isFavorite(track)
+                    IconButton(onClick = { vm.toggleFavorite(track) }) {
+                        Icon(
+                            if (loved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            "Favourite", tint = if (loved) Coral else Color.White,
                         )
                     }
                     TrackMenu(vm, track, onDark = true)
@@ -118,7 +140,7 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
                         else -> "Lyrics"
                     }
                 Row(
-                    Modifier.fillMaxWidth().clickable { showLyrics = !showLyrics }.padding(top = 20.dp, bottom = 4.dp),
+                    Modifier.fillMaxWidth().clickable { toggleLyrics() }.padding(top = 20.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -135,27 +157,38 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
                     Arrangement.SpaceEvenly,
                     Alignment.CenterVertically,
                 ) {
-                    Control(Icons.Rounded.FastRewind, "Previous", 56.dp, vm::previous)
-                    Box(
-                        Modifier.size(80.dp).clip(CircleShape)
-                            .background(Brush.linearGradient(listOf(Coral, Accent)))
-                            .clickable(onClick = vm::toggle),
-                        Alignment.Center,
+                    IconButton(onClick = vm::cycleRepeat) {
+                        Icon(
+                            if (vm.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                            "Repeat", tint = if (vm.repeatMode == Player.REPEAT_MODE_OFF) Color.White else Coral,
+                        )
+                    }
+                    IconButton(onClick = vm::previous) {
+                        Icon(Icons.Rounded.SkipPrevious, "Previous", Modifier.size(36.dp), Color.White)
+                    }
+                    FilledIconButton(
+                        onClick = vm::toggle,
+                        modifier = Modifier.size(68.dp),
+                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Coral, contentColor = Color.White),
                     ) {
                         Icon(
                             if (vm.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            "Play or pause", Modifier.size(48.dp), Color.White,
+                            "Play or pause", Modifier.size(40.dp),
                         )
                     }
-                    Control(Icons.Rounded.FastForward, "Next", 56.dp, vm::next)
+                    IconButton(onClick = vm::next) {
+                        Icon(Icons.Rounded.SkipNext, "Next", Modifier.size(36.dp), Color.White)
+                    }
+                    IconButton(onClick = { showQueue = true }) {
+                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = Color.White)
+                    }
                 }
 
                 Volume()
                 Footer(
                     track, showLyrics,
-                    onLyrics = { showLyrics = !showLyrics },
+                    onLyrics = ::toggleLyrics,
                     onArtist = { onArtist(track.artist) },
-                    onQueue = { showQueue = true },
                 )
             }
         }
@@ -241,11 +274,6 @@ private fun Cover(track: Track) {
     }
 }
 
-@Composable
-private fun Control(icon: ImageVector, label: String, size: Dp, onClick: () -> Unit) {
-    IconButton(onClick = onClick, Modifier.size(72.dp)) { Icon(icon, label, Modifier.size(size), Color.White) }
-}
-
 /** Rounded bar. Tap or drag to set the value. */
 @Composable
 private fun Bar(value: Float, fill: Color, modifier: Modifier, onDrag: (Float) -> Unit, onDone: (Float) -> Unit) {
@@ -273,20 +301,54 @@ private fun Bar(value: Float, fill: Color, modifier: Modifier, onDrag: (Float) -
     }
 }
 
+/** A wavy line that fills as the song plays. Tap or drag to seek. */
 @Composable
 private fun Progress(vm: PlayerViewModel, track: Track) {
-    var drag by remember(track.key) { mutableStateOf<Float?>(null) }
+    var drag by remember { mutableStateOf<Float?>(null) }
     val length = vm.durationMs.takeIf { it > 0 } ?: (track.durationSec * 1000)
-    val fraction = drag ?: if (length > 0) vm.positionMs.toFloat() / length else 0f
+    val fraction = drag ?: if (length > 0) (vm.positionMs.toFloat() / length).coerceIn(0f, 1f) else 0f
 
-    Bar(fraction, Color.White, Modifier.fillMaxWidth(), { drag = it }) {
-        vm.seek((it * length).toLong())
-        drag = null
-    }
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-        val at = (fraction * length).toLong().coerceIn(0, length.coerceAtLeast(0))
-        Text(clock(at), color = Faded, style = MaterialTheme.typography.labelSmall)
-        Text("-" + clock((length - at).coerceAtLeast(0)), color = Faded, style = MaterialTheme.typography.labelSmall)
+    Column(Modifier.fillMaxWidth()) {
+        Canvas(
+            Modifier.fillMaxWidth().height(48.dp)
+                .pointerInput(track.key, length) {
+                    detectTapGestures { vm.seek((it.x / size.width * length).toLong().coerceIn(0, length)) }
+                }
+                .pointerInput(track.key, length) {
+                    detectHorizontalDragGestures(
+                        onDragStart = { drag = (it.x / size.width).coerceIn(0f, 1f) },
+                        onDragEnd = { drag?.let { vm.seek((it * length).toLong()) }; drag = null },
+                        onDragCancel = { drag = null },
+                    ) { change, _ -> drag = (change.position.x / size.width).coerceIn(0f, 1f) }
+                },
+        ) {
+            val mid = size.height / 2
+            // Uneven wave that flattens towards both ends.
+            fun waveY(x: Float): Float {
+                val t = x / size.width
+                val envelope = sin(PI * t).toFloat()
+                return mid + envelope * envelope * size.height * 0.28f * sin(t * 4.5 * PI).toFloat()
+            }
+            val path = Path().apply {
+                moveTo(0f, waveY(0f))
+                var x = 0f
+                while (x < size.width) {
+                    x = minOf(x + 4f, size.width)
+                    lineTo(x, waveY(x))
+                }
+            }
+            val stroke = Stroke(2.dp.toPx(), cap = StrokeCap.Round)
+            val head = size.width * fraction
+            drawPath(path, Rail, style = stroke)
+            clipRect(right = head) { drawPath(path, Teal, style = stroke) }
+            val knob = Offset(head, waveY(head))
+            drawCircle(Teal, 7.dp.toPx(), knob)
+            drawCircle(Color.White, 2.5.dp.toPx(), knob)
+        }
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Text(clock((fraction * length).toLong()), color = Faded, style = MaterialTheme.typography.labelSmall)
+            Text(clock(length), color = Faded, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }
 
@@ -321,7 +383,7 @@ private fun Volume() {
 }
 
 @Composable
-private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onArtist: () -> Unit, onQueue: () -> Unit) {
+private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onArtist: () -> Unit) {
     val context = LocalContext.current
     val phone = remember {
         Settings.Global.getString(context.contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL
@@ -347,7 +409,7 @@ private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onAr
                 )
             }
         }
-        IconButton(onClick = onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = Color.White) }
+        Spacer(Modifier.size(48.dp))
     }
     Text(
         phone, Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Faded,
@@ -387,4 +449,4 @@ private fun Lyrics(vm: PlayerViewModel, modifier: Modifier) {
     }
 }
 
-private fun clock(ms: Long): String = "%d:%02d".format(ms / 60_000, ms / 1000 % 60)
+private fun clock(ms: Long): String = "%02d:%02d".format(ms / 60_000, ms / 1000 % 60)
