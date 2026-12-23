@@ -1,5 +1,8 @@
 package com.andatunes.app.ui
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
@@ -95,7 +98,8 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 // The pager stays in place so the other screens return to the same spot.
-                Column(Modifier.fillMaxSize()) {
+                // While another screen covers it, hide it from screen readers too.
+                Column(Modifier.fillMaxSize().then(if (screen.isEmpty()) Modifier else Modifier.clearAndSetSemantics { })) {
                     // Header and page names stay at the top of every page.
                     HomeHeader(
                         account.photo, account.name,
@@ -122,7 +126,10 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
                         }
                     }
                 }
-                if (screen.isNotEmpty()) Column(Modifier.fillMaxSize().background(Cream)) {
+                if (screen.isNotEmpty()) Column(
+                    // Taps on empty space must not reach the header underneath.
+                    Modifier.fillMaxSize().background(Cream).pointerInput(Unit) { detectTapGestures { } },
+                ) {
                     val title = when (screen) {
                         "search" -> "Search"
                         "songs" -> "Song List"
