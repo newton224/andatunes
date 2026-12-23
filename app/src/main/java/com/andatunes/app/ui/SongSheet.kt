@@ -40,7 +40,12 @@ fun SongSheet(vm: PlayerViewModel, track: Track, onClose: () -> Unit) {
         onClose()
     }
 
-    ModalBottomSheet(onDismissRequest = onClose, containerColor = Cream, contentColor = Ink) {
+    ModalBottomSheet(
+        onDismissRequest = onClose,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = Cream,
+        contentColor = Ink,
+    ) {
         Row(Modifier.padding(24.dp, 0.dp, 24.dp, 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Artwork(track.artwork, 56.dp, lift = 2.dp)
             Column(Modifier.padding(start = 16.dp)) {
