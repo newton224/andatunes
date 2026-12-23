@@ -49,6 +49,10 @@ try:
     shot("2-login")
     tap("Skip")
     time.sleep(10)
+    for _ in range(3):
+        if 'text="Try again"' not in screen():
+            break
+        tap("Try again", wait=15)
     shot("3-home")
     tap("Library")
     shot("3b-library")

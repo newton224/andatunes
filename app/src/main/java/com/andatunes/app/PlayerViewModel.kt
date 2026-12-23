@@ -124,8 +124,14 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun loadTrending() {
         viewModelScope.launch {
             loading = true
-            runCatching { AudiusApi.trending() }
-                .onSuccess { trending = it }
+            // Try a few times, as mobile connections often drop a first request.
+            var result = runCatching { AudiusApi.trending() }
+            for (wait in listOf(2_000L, 5_000L)) {
+                if (result.isSuccess) break
+                delay(wait)
+                result = runCatching { AudiusApi.trending() }
+            }
+            result.onSuccess { trending = it }
                 .onFailure { message = "Could not load music. Check your connection." }
             loading = false
         }
