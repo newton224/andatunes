@@ -21,6 +21,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -58,6 +59,7 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
     }
 
     val pager = rememberPagerState { 2 }
+    val scope = rememberCoroutineScope()
     fun back() {
         screen = when {
             screen == "album" -> "albums"
@@ -72,20 +74,23 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Box(Modifier.weight(1f)) {
                 // The pager stays in place so the other screens return to the same spot.
-                HorizontalPager(pager) { page ->
+                Column(Modifier.fillMaxSize()) {
+                    // One header for both pages: tap a title, or swipe.
+                    HomeHeader(
+                        photo = account.photo,
+                        page = pager.currentPage,
+                        onPage = { scope.launch { pager.animateScrollToPage(it) } },
+                        onProfile = { screen = "profile" },
+                        onSearch = { screen = "search" },
+                    )
+                    HorizontalPager(pager, Modifier.weight(1f)) { page ->
                     Column(Modifier.fillMaxSize()) {
-                        PageHeader(if (page == 0) "Music" else "Library", page, 2) {
-                            Avatar(account.photo, 40.dp, Modifier.clickable { screen = "profile" })
-                            Spacer(Modifier.width(8.dp))
-                            FilledIconButton(onClick = { screen = "search" }) {
-                                Icon(Icons.Rounded.Search, "Search")
-                            }
-                        }
                         if (page == 0) Home(vm, { screen = it }) { album ->
                             albumTitle = album.title
                             vm.openAlbum(album)
                             screen = "album"
                         } else Library(vm)
+                    }
                     }
                 }
                 if (screen.isNotEmpty()) Column(Modifier.fillMaxSize().background(Cream)) {
@@ -136,6 +141,37 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
             screen = "search"
             expanded = false
         }
+    }
+}
+
+@Composable
+private fun HomeHeader(photo: String?, page: Int, onPage: (Int) -> Unit, onProfile: () -> Unit, onSearch: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(16.dp, 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Avatar(photo, 40.dp, Modifier.clickable(onClick = onProfile))
+        Spacer(Modifier.width(8.dp))
+        listOf("Music", "Library").forEachIndexed { i, title ->
+            val selected = page == i
+            Column(
+                Modifier.clip(RoundedCornerShape(12.dp)).clickable { onPage(i) }.padding(8.dp, 4.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.headlineSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = if (selected) Ink else Muted,
+                )
+                Box(
+                    Modifier.padding(top = 2.dp).size(18.dp, 4.dp).clip(CircleShape)
+                        .background(if (selected) Coral else Color.Transparent),
+                )
+            }
+        }
+        Spacer(Modifier.weight(1f))
+        FilledIconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, "Search") }
     }
 }
 
