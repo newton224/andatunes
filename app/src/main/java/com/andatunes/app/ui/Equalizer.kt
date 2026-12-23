@@ -34,7 +34,7 @@ fun EqualizerControls() {
     }
     val (min, max) = Prefs.eqRange
     val levels = Prefs.eqLevels.let { saved -> List(bands.size) { saved.getOrNull(it) ?: 0 } }
-    val colors = SliderDefaults.colors(thumbColor = Teal, activeTrackColor = Teal)
+    val colors = SliderDefaults.colors(thumbColor = Teal, activeTrackColor = Teal, inactiveTrackColor = Muted.copy(alpha = 0.25f))
 
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text("Equalizer on", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
