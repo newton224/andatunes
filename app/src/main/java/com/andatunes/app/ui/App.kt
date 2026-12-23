@@ -96,6 +96,15 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
             Box(Modifier.weight(1f)) {
                 // The pager stays in place so the other screens return to the same spot.
                 Column(Modifier.fillMaxSize()) {
+                    // Header and page names stay at the top of every page.
+                    HomeHeader(
+                        account.photo, account.name,
+                        onProfile = { screen = "profile" },
+                        onOutput = { showOutput = true },
+                        onSettings = ::openSettings,
+                        onSearch = { screen = "search" },
+                    )
+                    TopTabs(pager.currentPage) { scope.launch { pager.animateScrollToPage(it) } }
                     HorizontalPager(pager, Modifier.weight(1f)) { page ->
                         val openAlbum: (com.andatunes.app.data.Album) -> Unit = { album ->
                             albumTitle = album.title
@@ -104,29 +113,11 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
                         }
                         Column(Modifier.fillMaxSize()) {
                             when (page) {
-                                0 -> {
-                                    HomeHeader(
-                                        account.photo, account.name,
-                                        onProfile = { screen = "profile" },
-                                        onOutput = { showOutput = true },
-                                        onSound = { screen = "settings/Equalizer" },
-                                        onSearch = { screen = "search" },
-                                    )
-                                    Home(vm, { screen = it }, openAlbum)
-                                }
-                                1 -> {
-                                    TabTitle("Explore")
-                                    AlbumGrid(vm, openAlbum)
-                                }
-                                2 -> {
-                                    TabTitle("Library")
-                                    Library(vm)
-                                }
-                                else -> {
-                                    TabTitle("Liked")
-                                    if (vm.favorites.isEmpty()) Empty("Tap the heart on a song to save it here.")
-                                    else TrackList(vm, vm.favorites)
-                                }
+                                0 -> Home(vm, { screen = it }, openAlbum)
+                                1 -> AlbumGrid(vm, openAlbum)
+                                2 -> Library(vm)
+                                else -> if (vm.favorites.isEmpty()) Empty("Tap the heart on a song to save it here.")
+                                else TrackList(vm, vm.favorites)
                             }
                         }
                     }
@@ -175,18 +166,6 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
             vm.current?.let { MiniPlayer(vm, it) { expanded = true } }
-            BottomBar(
-                selected = when {
-                    screen.startsWith("settings") -> 4
-                    screen.isEmpty() -> pager.currentPage
-                    else -> -1
-                },
-                onTab = {
-                    screen = ""
-                    scope.launch { pager.animateScrollToPage(it) }
-                },
-                onSettings = ::openSettings,
-            )
         }
         if (expanded && vm.current != null) NowPlaying(
             vm,
@@ -231,12 +210,4 @@ private fun MiniPlayer(vm: PlayerViewModel, track: Track, onOpen: () -> Unit) {
             IconButton(onClick = vm::next) { Icon(Icons.Rounded.SkipNext, "Next") }
         }
     }
-}
-
-@Composable
-private fun TabTitle(title: String) {
-    Text(
-        title, Modifier.padding(24.dp, 16.dp, 24.dp, 8.dp),
-        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
-    )
 }

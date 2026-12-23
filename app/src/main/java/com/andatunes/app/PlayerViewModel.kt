@@ -1,5 +1,7 @@
 package com.andatunes.app
 
+import org.json.JSONArray
+import java.io.File
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Dispatchers
 import com.andatunes.app.data.FileTracks
@@ -126,9 +128,15 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private fun trendingFile() = File(getApplication<Application>().cacheDir, "trending.json")
+
     fun loadTrending() {
         viewModelScope.launch {
             loading = true
+            if (trending.isEmpty()) runCatching {
+                val saved = JSONArray(trendingFile().readText())
+                trending = (0 until saved.length()).map { Track.fromJson(saved.getJSONObject(it)) }
+            }
             // Try a few times, as mobile connections often drop a first request.
             var result = runCatching { AudiusApi.trending() }
             for (wait in listOf(2_000L, 5_000L)) {
@@ -136,7 +144,10 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 delay(wait)
                 result = runCatching { AudiusApi.trending() }
             }
-            result.onSuccess { trending = it }
+            result.onSuccess {
+                trending = it
+                runCatching { trendingFile().writeText(JSONArray(it.map(Track::toJson)).toString()) }
+            }
                 .onFailure { message = "Could not load music. Check your connection." }
             loading = false
         }

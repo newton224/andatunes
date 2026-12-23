@@ -47,9 +47,6 @@ import kotlinx.coroutines.delay
 
 @Composable
 fun Home(vm: PlayerViewModel, onSeeAll: (String) -> Unit, onAlbum: (Album) -> Unit) {
-    if (vm.loading) return Loading()
-    if (vm.trending.isEmpty()) return Empty("Nothing to show yet.", "Try again") { vm.loadTrending() }
-
     val context = LocalContext.current
     val recents by produceState(emptyList<Track>(), vm.current?.key, vm.playing) {
         // The player saves the song a moment after it starts.
@@ -57,19 +54,27 @@ fun Home(vm: PlayerViewModel, onSeeAll: (String) -> Unit, onAlbum: (Album) -> Un
         delay(1500)
         value = Recents.all(context)
     }
+    if (vm.trending.isEmpty() && recents.isEmpty()) {
+        if (vm.loading) return Loading()
+        return Empty("Could not load music. Check your internet.", "Try again") { vm.loadTrending() }
+    }
     val picks = vm.trending.take(8)
     val rows = recents.ifEmpty { vm.trending.drop(8) }
     LazyColumn(Modifier.fillMaxSize()) {
-        item {
-            val part = when (LocalTime.now().hour) {
-                in 5..11 -> "Morning"
-                in 12..16 -> "Afternoon"
-                in 17..21 -> "Evening"
-                else -> "Late-night"
+        if (picks.isNotEmpty()) {
+            item {
+                val part = when (LocalTime.now().hour) {
+                    in 5..11 -> "Morning"
+                    in 12..16 -> "Afternoon"
+                    in 17..21 -> "Evening"
+                    else -> "Late-night"
+                }
+                Heading("$part picks", "Trending on Audius right now")
             }
-            Heading("$part picks", "Trending on Audius right now")
+            item { Picks(vm, picks) }
+        } else if (!vm.loading) {
+            item { TextButton(onClick = { vm.loadTrending() }) { Text("Trending did not load. Try again") } }
         }
-        item { Picks(vm, picks) }
         if (rows.isNotEmpty()) {
             item { Heading(if (recents.isEmpty()) "More to play" else "Recents") }
             item { RecentGrid(vm, rows) }
@@ -85,7 +90,7 @@ fun Home(vm: PlayerViewModel, onSeeAll: (String) -> Unit, onAlbum: (Album) -> Un
                 }
             }
         }
-        item { SectionTitle("Song List") { onSeeAll("songs") } }
+        if (vm.trending.isNotEmpty()) item { SectionTitle("Song List") { onSeeAll("songs") } }
         items(minOf(vm.trending.size, 10)) { TrackRow(vm, vm.trending, it) }
     }
 }

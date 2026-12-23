@@ -13,16 +13,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import java.time.LocalTime
 
 @Composable
-fun HomeHeader(photo: String?, name: String, onProfile: () -> Unit, onOutput: () -> Unit, onSound: () -> Unit, onSearch: () -> Unit) {
+fun HomeHeader(photo: String?, name: String, onProfile: () -> Unit, onOutput: () -> Unit, onSettings: () -> Unit, onSearch: () -> Unit) {
     val hour = LocalTime.now().hour
     val greeting = when (hour) {
         in 5..11 -> "Good morning"
@@ -41,7 +39,7 @@ fun HomeHeader(photo: String?, name: String, onProfile: () -> Unit, onOutput: ()
                 )
             }
             IconButton(onClick = onOutput) { Icon(Icons.Rounded.Bluetooth, "Bluetooth and output") }
-            IconButton(onClick = onSound) { Icon(Icons.Rounded.Tune, "Sound settings") }
+            IconButton(onClick = onSettings) { Icon(Icons.Rounded.Settings, "Settings") }
         }
         Row(
             Modifier.padding(top = 14.dp, end = 8.dp).fillMaxWidth().clip(CircleShape).background(Card)
@@ -54,30 +52,24 @@ fun HomeHeader(photo: String?, name: String, onProfile: () -> Unit, onOutput: ()
     }
 }
 
+/** The page names under the header: tap one, or swipe. */
 @Composable
-fun BottomBar(selected: Int, onTab: (Int) -> Unit, onSettings: () -> Unit) {
-    val shape = RoundedCornerShape(32.dp)
-    val items = listOf(
-        "HOME" to Icons.Rounded.Home,
-        "EXPLORE" to Icons.Rounded.Explore,
-        "LIBRARY" to Icons.Rounded.LibraryMusic,
-        "LIKED" to Icons.Rounded.Favorite,
-        "SETTINGS" to Icons.Rounded.Settings,
-    )
-    Row(
-        Modifier.padding(16.dp, 0.dp, 16.dp, 8.dp).fillMaxWidth().shadow(10.dp, shape).clip(shape)
-            .background(DarkTeal).padding(6.dp),
-    ) {
-        items.forEachIndexed { i, (label, icon) ->
+fun TopTabs(selected: Int, onTab: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(16.dp, 6.dp), Arrangement.SpaceBetween) {
+        listOf("Home", "Explore", "Library", "Liked").forEachIndexed { i, title ->
             val on = selected == i
             Column(
-                Modifier.weight(1f).clip(RoundedCornerShape(26.dp)).background(if (on) Coral else Color.Transparent)
-                    .clickable { if (i == 4) onSettings() else onTab(i) }.padding(vertical = 6.dp),
+                Modifier.clip(RoundedCornerShape(12.dp)).clickable { onTab(i) }.padding(10.dp, 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                val tint = if (on) Color.White else MutedOnDark
-                Icon(icon, null, tint = tint)
-                Text(label, color = tint, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                Text(
+                    title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold,
+                    color = if (on) Ink else Muted,
+                )
+                Box(
+                    Modifier.padding(top = 2.dp).size(18.dp, 4.dp).clip(CircleShape)
+                        .background(if (on) Coral else Color.Transparent),
+                )
             }
         }
     }
