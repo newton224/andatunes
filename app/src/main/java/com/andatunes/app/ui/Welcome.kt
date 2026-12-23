@@ -22,6 +22,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import com.andatunes.app.data.Prefs
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -41,13 +44,26 @@ fun Root(vm: PlayerViewModel, account: AccountViewModel) {
             account.message = null
         }
     }
-    Box(Modifier.fillMaxSize().background(Cream)) {
+    // Status bar icons follow the theme.
+    val view = LocalView.current
+    val dark = Prefs.dark
+    SideEffect {
+        val window = (view.context as Activity).window
+        WindowCompat.getInsetsController(window, view).run {
+            isAppearanceLightStatusBars = !dark
+            isAppearanceLightNavigationBars = !dark
+        }
+    }
+    // Surface gives all text and icons the right colour in light and dark.
+    Surface(Modifier.fillMaxSize(), color = Cream, contentColor = Ink) {
+    Box(Modifier.fillMaxSize()) {
         when {
             !account.introDone -> Intro(account::finishIntro)
             !account.loginDone -> Login(account)
             else -> App(vm, account)
         }
         SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).navigationBarsPadding())
+    }
     }
 }
 

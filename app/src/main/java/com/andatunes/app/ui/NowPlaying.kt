@@ -54,6 +54,7 @@ import androidx.media3.common.Player
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.andatunes.app.PlayerViewModel
+import com.andatunes.app.data.Prefs
 import com.andatunes.app.data.Source
 import com.andatunes.app.data.Track
 import kotlinx.coroutines.delay
@@ -209,8 +210,8 @@ private fun LightStatusIcons() {
         bars.isAppearanceLightStatusBars = false
         bars.isAppearanceLightNavigationBars = false
         onDispose {
-            bars.isAppearanceLightStatusBars = true
-            bars.isAppearanceLightNavigationBars = true
+            bars.isAppearanceLightStatusBars = !Prefs.dark
+            bars.isAppearanceLightNavigationBars = !Prefs.dark
         }
     }
 }
