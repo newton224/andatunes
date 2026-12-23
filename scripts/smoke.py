@@ -91,7 +91,8 @@ try:
     shot("9-statistics")
 finally:
     log = adb("logcat", "-d")
-    crashed = "FATAL EXCEPTION" in log and PACKAGE in log
+    # Only count crashes of our own app, not of the test tools.
+    crashed = f"Process: {PACKAGE}" in log
     for line in log.splitlines():
         if "AndroidRuntime" in line:
             print(line)
