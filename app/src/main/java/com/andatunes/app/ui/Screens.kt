@@ -1,5 +1,8 @@
 package com.andatunes.app.ui
 
+import java.time.LocalTime
+import com.andatunes.app.data.Recents
+import androidx.compose.foundation.lazy.rememberLazyListState
 import com.andatunes.app.data.Prefs
 import android.Manifest
 import android.content.pm.PackageManager
@@ -47,9 +50,30 @@ fun Home(vm: PlayerViewModel, onSeeAll: (String) -> Unit, onAlbum: (Album) -> Un
     if (vm.loading) return Loading()
     if (vm.trending.isEmpty()) return Empty("Nothing to show yet.", "Try again") { vm.loadTrending() }
 
-    val featured = vm.trending.take(5)
+    val context = LocalContext.current
+    val recents by produceState(emptyList<Track>(), vm.current?.key, vm.playing) {
+        // The player saves the song a moment after it starts.
+        value = Recents.all(context)
+        delay(1500)
+        value = Recents.all(context)
+    }
+    val picks = vm.trending.take(8)
+    val rows = recents.ifEmpty { vm.trending.drop(8) }
     LazyColumn(Modifier.fillMaxSize()) {
-        item { Banner(vm, featured) }
+        item {
+            val part = when (LocalTime.now().hour) {
+                in 5..11 -> "Morning"
+                in 12..16 -> "Afternoon"
+                in 17..21 -> "Evening"
+                else -> "Late-night"
+            }
+            Heading("$part picks", "Trending on Audius right now")
+        }
+        item { Picks(vm, picks) }
+        if (rows.isNotEmpty()) {
+            item { Heading(if (recents.isEmpty()) "More to play" else "Recents") }
+            item { RecentGrid(vm, rows) }
+        }
         if (vm.albums.isNotEmpty()) {
             item { SectionTitle("New Albums") { onSeeAll("albums") } }
             item {
@@ -66,29 +90,52 @@ fun Home(vm: PlayerViewModel, onSeeAll: (String) -> Unit, onAlbum: (Album) -> Un
     }
 }
 
-/** Sliding cards for the top trending songs. */
 @Composable
-private fun Banner(vm: PlayerViewModel, tracks: List<Track>) {
-    val pager = rememberPagerState { tracks.size }
-    LaunchedEffect(pager.settledPage) {
-        if (!Prefs.autoBanner) return@LaunchedEffect
-        delay(5000)
-        pager.animateScrollToPage((pager.settledPage + 1) % tracks.size)
+private fun Heading(title: String, text: String? = null) {
+    Column(Modifier.padding(24.dp, 16.dp, 24.dp, 8.dp)) {
+        Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+        if (text != null) Text(text, color = Muted, style = MaterialTheme.typography.bodyMedium)
     }
-    HorizontalPager(pager, contentPadding = PaddingValues(horizontal = 24.dp), pageSpacing = 12.dp) { i ->
-        val shape = RoundedCornerShape(20.dp)
-        Box(
-            Modifier.fillMaxWidth().height(150.dp).shadow(10.dp, shape).clip(shape).background(DarkTeal)
-                .clickable { vm.play(tracks, i) },
-        ) {
-            AsyncImage(tracks[i].artwork, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-            Column(
-                Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                    .background(Brush.verticalGradient(listOf(Color.Transparent, DarkTeal.copy(alpha = 0.9f))))
-                    .padding(16.dp, 24.dp, 16.dp, 12.dp),
-            ) {
-                Text(tracks[i].title, color = Color.White, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(tracks[i].artist, color = Color.White, style = MaterialTheme.typography.bodySmall, maxLines = 1)
+}
+
+/** Large cover cards that scroll sideways. */
+@Composable
+private fun Picks(vm: PlayerViewModel, tracks: List<Track>) {
+    val state = rememberLazyListState()
+    LaunchedEffect(Unit) {
+        while (Prefs.autoBanner && tracks.size > 2) {
+            delay(5000)
+            if (!state.isScrollInProgress) {
+                val next = if (state.canScrollForward) state.firstVisibleItemIndex + 1 else 0
+                state.animateScrollToItem(next)
+            }
+        }
+    }
+    LazyRow(
+        state = state,
+        contentPadding = PaddingValues(horizontal = 24.dp),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        items(tracks.size) { i ->
+            Column(Modifier.width(160.dp).clickable { vm.play(tracks, i) }) {
+                Artwork(tracks[i].artwork, 160.dp, lift = 8.dp)
+                Text(
+                    tracks[i].title, Modifier.padding(top = 10.dp), maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold,
+                )
+                Text(tracks[i].artist, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Muted, style = MaterialTheme.typography.bodySmall)
+            }
+        }
+    }
+}
+
+/** Songs in columns of three. */
+@Composable
+private fun RecentGrid(vm: PlayerViewModel, tracks: List<Track>) {
+    LazyRow {
+        items(tracks.chunked(3).size) { column ->
+            Column(Modifier.fillParentMaxWidth(0.9f)) {
+                for (i in column * 3 until minOf(column * 3 + 3, tracks.size)) TrackRow(vm, tracks, i)
             }
         }
     }

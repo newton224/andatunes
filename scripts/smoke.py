@@ -54,9 +54,11 @@ try:
             break
         tap("Try again", wait=15)
     shot("3-home")
-    tap("Library")
+    tap("LIBRARY")
     shot("3b-library")
-    tap("Music")
+    tap("EXPLORE")
+    shot("3c-explore")
+    tap("HOME")
     tap("Profile")
     shot("4-profile")
     tap("Settings")
@@ -92,6 +94,11 @@ try:
     for _ in range(3):
         adb("shell", "input", "keyevent", "4")
         time.sleep(2)
+    for _ in range(6):
+        if 'text="Song List"' in screen():
+            break
+        adb("shell", "input", "swipe", "500", "1700", "500", "700", "400")
+        time.sleep(2)
     tap("Song List", wait=1)
     adb("shell", "input", "swipe", "500", "1600", "500", "500", "400")
     time.sleep(3)
@@ -101,7 +108,7 @@ try:
     time.sleep(10)
     shot("5-playing")
     # Open the full player by tapping the mini player.
-    adb("shell", "input", "tap", str(width // 4), str(int(height * 0.9)))
+    adb("shell", "input", "tap", str(width // 4), str(int(height * 0.84)))
     time.sleep(6)
     shot("6-player")
     tap("More")
@@ -129,6 +136,8 @@ try:
     time.sleep(2)
     tap("Close") if 'content-desc="Close"' in screen() else adb("shell", "input", "keyevent", "4")
     time.sleep(2)
+    tap("HOME")
+    shot("8b-home-recents")
     tap("Profile")
     time.sleep(6)
     shot("9-statistics")
@@ -150,6 +159,11 @@ try:
     adb("shell", "input", "keyevent", "3")
     time.sleep(5)
     shot("11-home-widget")
+    adb("shell", "cmd", "statusbar", "expand-notifications")
+    time.sleep(3)
+    shot("11b-notification")
+    adb("shell", "cmd", "statusbar", "collapse")
+    time.sleep(2)
 
     # Open an audio file the way a file manager does.
     import math, struct, wave

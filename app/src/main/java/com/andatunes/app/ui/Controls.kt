@@ -56,8 +56,10 @@ fun ControlRow(
     onRepeat: () -> Unit,
     modifier: Modifier = Modifier,
     last: (@Composable () -> Unit)? = null,
+    first: (@Composable () -> Unit)? = null,
 ) {
     Row(modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+        first?.invoke()
         if (showModes) Tile(style, false, shuffle, Icons.Rounded.Shuffle, "Shuffle", onShuffle)
         Tile(style, false, false, Icons.Rounded.SkipPrevious, "Previous", onPrevious)
         Tile(style, true, false, if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "Play or pause", onToggle)

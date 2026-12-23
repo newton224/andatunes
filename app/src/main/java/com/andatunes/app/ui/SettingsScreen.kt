@@ -1,5 +1,6 @@
 package com.andatunes.app.ui
 
+import com.andatunes.app.playback.PlayerService
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -45,6 +46,7 @@ val settingsSections: List<Triple<String, ImageVector, String>> = listOf(
     Triple("Playback", Icons.Rounded.PlayCircle, "autoplay speed skip silence"),
     Triple("Lock screen", Icons.Rounded.Lock, "clock style edge lights buttons overlay"),
     Triple("Widgets", Icons.Rounded.Widgets, "home screen"),
+    Triple("Notification", Icons.Rounded.Notifications, "buttons shuffle repeat download"),
     Triple("Equalizer", Icons.Rounded.Equalizer, "sound bass treble eq"),
     Triple("Downloads", Icons.Rounded.Download, "wifi offline remove"),
     Triple("Appearance", Icons.Rounded.Contrast, "dark mode theme banner"),
@@ -90,6 +92,7 @@ fun SettingsPage(section: String, vm: PlayerViewModel, account: AccountViewModel
             "Playback" -> {
                 Switch("AutoPlay", "Keep playing similar music when the queue ends", Prefs.autoplay) { Prefs.autoplay = it }
                 Switch("Skip silence", "Jump over quiet gaps in songs", Prefs.skipSilence) { Prefs.skipSilence = it }
+                WithOthers()
                 Text("Playback speed", Modifier.padding(start = 8.dp), color = Muted)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf(0.75f, 1f, 1.25f, 1.5f).forEach {
@@ -98,6 +101,17 @@ fun SettingsPage(section: String, vm: PlayerViewModel, account: AccountViewModel
                 }
             }
             "Equalizer" -> EqualizerControls()
+            "Notification" -> {
+                Text("Android shows two extra buttons beside previous, play and next.", color = Muted)
+                PlayerService.notificationChoices.forEach {
+                    FilterChip(
+                        selected = Prefs.text("notificationButtons", PlayerService.notificationChoices.first()) == it,
+                        onClick = { Prefs.setText("notificationButtons", it) },
+                        label = { Text(it) },
+                    )
+                }
+                Text("Mode switches between shuffle, repeat all and repeat one.", color = Muted)
+            }
             "Lock screen" -> LockSettings()
             "Widgets" -> WidgetSettings()
             "Downloads" -> {
@@ -106,7 +120,7 @@ fun SettingsPage(section: String, vm: PlayerViewModel, account: AccountViewModel
             }
             "Appearance" -> {
                 Switch("Dark mode", "Deep teal background", Prefs.dark) { Prefs.dark = it }
-                Switch("Sliding banner", "Change the home banner by itself", Prefs.autoBanner) { Prefs.autoBanner = it }
+                Switch("Sliding picks", "Scroll the home picks by itself", Prefs.autoBanner) { Prefs.autoBanner = it }
             }
             "Local music" -> {
                 Switch("Hide short clips", "Leave out files under 30 seconds", Prefs.hideShort) {
@@ -133,7 +147,10 @@ fun SettingsPage(section: String, vm: PlayerViewModel, account: AccountViewModel
                     if (asked) "Tap again to delete" else "Clear listening history",
                     "This cannot be undone", Icons.Rounded.Delete,
                 ) {
-                    if (asked) Stats.clear(context)
+                    if (asked) {
+                        Stats.clear(context)
+                        com.andatunes.app.data.Recents.clear(context)
+                    }
                     asked = !asked
                 }
             }

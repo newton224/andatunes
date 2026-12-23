@@ -1,5 +1,7 @@
 package com.andatunes.app.ui
 
+import android.widget.Toast
+import android.net.ConnectivityManager
 import androidx.compose.ui.draw.BlurredEdgeTreatment
 import androidx.compose.ui.draw.blur
 import androidx.compose.animation.AnimatedVisibility
@@ -70,8 +72,7 @@ private val Rail = Color.White.copy(alpha = 0.2f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit) {
-    val onArtist = LocalOpenArtist.current
+fun NowPlaying(vm: PlayerViewModel, onSettings: () -> Unit, onClose: () -> Unit) {
     val track = vm.current ?: return
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
@@ -193,17 +194,29 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit) {
                 Progress(vm, track)
 
                 ControlRow(
-                    Prefs.text("playerButtons", "Classic"), vm.playing, vm.shuffle, vm.repeatMode, true,
+                    Prefs.text("playerButtons", "Classic"), vm.playing, vm.shuffle, vm.repeatMode, false,
                     vm::toggleShuffle, vm::previous, vm::toggle, vm::next, vm::cycleRepeat,
                     Modifier.padding(vertical = 8.dp),
+                    first = {
+                        IconButton(onClick = vm::cycleRepeat) {
+                            Icon(
+                                if (vm.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
+                                "Repeat", tint = if (vm.repeatMode == Player.REPEAT_MODE_OFF) Color.White else Coral,
+                            )
+                        }
+                    },
+                    last = {
+                        IconButton(onClick = { showQueue = true }) {
+                            Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = Color.White)
+                        }
+                    },
                 )
 
                 Volume()
                 Footer(
-                    track, showLyrics,
+                    vm, track, showLyrics,
                     onLyrics = ::toggleLyrics,
-                    onArtist = { onArtist(track.artist) },
-                    onQueue = { showQueue = true },
+                    onSettings = onSettings,
                     onOutput = { showOutput = true },
                 )
             }
@@ -376,9 +389,10 @@ fun Volume(tint: Color = Faded) {
 }
 
 @Composable
-private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onArtist: () -> Unit, onQueue: () -> Unit, onOutput: () -> Unit) {
+private fun Footer(vm: PlayerViewModel, track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onSettings: () -> Unit, onOutput: () -> Unit) {
     val context = LocalContext.current
     val phone = remember { deviceName(context) }
+    val saved = vm.isDownloaded(track)
     Row(
         Modifier.fillMaxWidth().padding(top = 8.dp),
         Arrangement.SpaceBetween,
@@ -389,14 +403,26 @@ private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onAr
         }
         Row(Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.15f))) {
             IconButton(onClick = onOutput, Modifier.width(64.dp)) { Icon(Icons.Rounded.PhoneAndroid, "Output device", tint = Color.White) }
-            IconButton(onClick = onArtist, Modifier.width(64.dp), enabled = track.source == Source.AUDIUS) {
-                Icon(
-                    Icons.Rounded.Person, "More from this artist",
-                    tint = if (track.source == Source.AUDIUS) Color.White else Rail,
-                )
-            }
+            IconButton(onClick = onSettings, Modifier.width(64.dp)) { Icon(Icons.Rounded.Settings, "Settings", tint = Color.White) }
         }
-        IconButton(onClick = onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = Color.White) }
+        IconButton(onClick = {
+            // A toast, because the app's message bar is hidden behind this screen.
+            val problem = when {
+                track.source != Source.AUDIUS -> "This song is already on your phone"
+                saved -> "Already downloaded"
+                !track.downloadable -> "The artist has not allowed downloads"
+                Prefs.wifiOnly && context.getSystemService(ConnectivityManager::class.java).isActiveNetworkMetered ->
+                    "Downloads are set to Wi-Fi only"
+                else -> null
+            }
+            if (problem != null) Toast.makeText(context, problem, Toast.LENGTH_SHORT).show() else vm.download(track)
+        }) {
+            if (track.key in vm.downloading) CircularProgressIndicator(Modifier.size(20.dp), color = Coral, strokeWidth = 2.dp)
+            else Icon(
+                if (saved) Icons.Rounded.DownloadDone else Icons.Rounded.Download, "Download",
+                tint = if (saved) Teal else if (track.downloadable) Color.White else Faded,
+            )
+        }
     }
     Text(
         phone, Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Faded,

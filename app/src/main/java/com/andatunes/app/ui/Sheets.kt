@@ -125,6 +125,7 @@ fun OutputSheet(onClose: () -> Unit) {
             OutputRow(Icons.Rounded.PhoneAndroid, deviceName(context), "This phone") {}
             OutputRow(Icons.Rounded.Speaker, "Speakers and headphones", "Choose a Bluetooth device", ::open)
             Box(Modifier.clip(RoundedCornerShape(16.dp)).background(Card).padding(16.dp, 8.dp)) { Volume(Muted) }
+            WithOthers()
         }
     }
 }
@@ -139,6 +140,30 @@ private fun OutputRow(icon: androidx.compose.ui.graphics.vector.ImageVector, tit
         Column(Modifier.padding(start = 16.dp)) {
             Text(title, fontWeight = FontWeight.SemiBold)
             Text(text, color = Muted, style = MaterialTheme.typography.bodySmall)
+        }
+    }
+}
+
+/** Lets music carry on while other apps play their own sound. */
+@Composable
+fun WithOthers() {
+    val context = LocalContext.current
+    Column(Modifier.clip(RoundedCornerShape(16.dp)).background(Card).padding(16.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Keep playing with other apps", Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+            Switch(
+                Prefs.on("withOthers", false), { Prefs.setOn("withOthers", it) },
+                colors = SwitchDefaults.colors(checkedTrackColor = Teal, checkedThumbColor = Color.White),
+            )
+        }
+        Text(
+            "Videos in TikTok or Facebook will not pause your music. To send music to Bluetooth and videos " +
+                "to the phone speaker, your phone must support it. On Samsung, turn on Separate app sound " +
+                "and pick Andatunes. Many other phones send both to Bluetooth.",
+            color = Muted, style = MaterialTheme.typography.bodySmall,
+        )
+        TextButton(onClick = { runCatching { context.startActivity(Intent(Settings.ACTION_SOUND_SETTINGS)) } }) {
+            Text("Open sound settings", color = Teal)
         }
     }
 }

@@ -64,12 +64,19 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
         ) notify.launch(Manifest.permission.POST_NOTIFICATIONS)
     }
 
-    val pager = rememberPagerState { 2 }
+    val pager = rememberPagerState { 4 }
+    var showOutput by remember { mutableStateOf(false) }
+    // Where Back goes from the settings list.
+    var settingsFrom by rememberSaveable { mutableStateOf("") }
+    fun openSettings() {
+        settingsFrom = ""
+        screen = "settings"
+    }
     val scope = rememberCoroutineScope()
     fun back() {
         screen = when {
             screen == "album" -> "albums"
-            screen == "settings" -> "profile"
+            screen == "settings" -> settingsFrom
             screen.startsWith("settings/") -> "settings"
             else -> ""
         }
@@ -89,22 +96,39 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
             Box(Modifier.weight(1f)) {
                 // The pager stays in place so the other screens return to the same spot.
                 Column(Modifier.fillMaxSize()) {
-                    // One header for both pages: tap a title, or swipe.
-                    HomeHeader(
-                        photo = account.photo,
-                        page = pager.currentPage,
-                        onPage = { scope.launch { pager.animateScrollToPage(it) } },
-                        onProfile = { screen = "profile" },
-                        onSearch = { screen = "search" },
-                    )
                     HorizontalPager(pager, Modifier.weight(1f)) { page ->
-                    Column(Modifier.fillMaxSize()) {
-                        if (page == 0) Home(vm, { screen = it }) { album ->
+                        val openAlbum: (com.andatunes.app.data.Album) -> Unit = { album ->
                             albumTitle = album.title
                             vm.openAlbum(album)
                             screen = "album"
-                        } else Library(vm)
-                    }
+                        }
+                        Column(Modifier.fillMaxSize()) {
+                            when (page) {
+                                0 -> {
+                                    HomeHeader(
+                                        account.photo, account.name,
+                                        onProfile = { screen = "profile" },
+                                        onOutput = { showOutput = true },
+                                        onSound = { screen = "settings/Equalizer" },
+                                        onSearch = { screen = "search" },
+                                    )
+                                    Home(vm, { screen = it }, openAlbum)
+                                }
+                                1 -> {
+                                    TabTitle("Explore")
+                                    AlbumGrid(vm, openAlbum)
+                                }
+                                2 -> {
+                                    TabTitle("Library")
+                                    Library(vm)
+                                }
+                                else -> {
+                                    TabTitle("Liked")
+                                    if (vm.favorites.isEmpty()) Empty("Tap the heart on a song to save it here.")
+                                    else TrackList(vm, vm.favorites)
+                                }
+                            }
+                        }
                     }
                 }
                 if (screen.isNotEmpty()) Column(Modifier.fillMaxSize().background(Cream)) {
@@ -129,7 +153,10 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
                     when (screen) {
                         "search" -> SearchScreen(vm)
                         "songs" -> TrackList(vm, vm.trending)
-                        "profile" -> ProfileScreen(account) { screen = "settings" }
+                        "profile" -> ProfileScreen(account) {
+                            settingsFrom = "profile"
+                            screen = "settings"
+                        }
                         "settings" -> SettingsList { screen = "settings/$it" }
                         "albums" -> AlbumGrid(vm) { album ->
                             albumTitle = album.title
@@ -148,40 +175,28 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
                 SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
             }
             vm.current?.let { MiniPlayer(vm, it) { expanded = true } }
+            BottomBar(
+                selected = when {
+                    screen.startsWith("settings") -> 4
+                    screen.isEmpty() -> pager.currentPage
+                    else -> -1
+                },
+                onTab = {
+                    screen = ""
+                    scope.launch { pager.animateScrollToPage(it) }
+                },
+                onSettings = ::openSettings,
+            )
         }
-        if (expanded && vm.current != null) NowPlaying(vm) { expanded = false }
+        if (expanded && vm.current != null) NowPlaying(
+            vm,
+            onSettings = {
+                expanded = false
+                openSettings()
+            },
+        ) { expanded = false }
+        if (showOutput) OutputSheet { showOutput = false }
     }
-    }
-}
-
-@Composable
-private fun HomeHeader(photo: String?, page: Int, onPage: (Int) -> Unit, onProfile: () -> Unit, onSearch: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().padding(16.dp, 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Avatar(photo, 40.dp, Modifier.clickable(onClick = onProfile))
-        Spacer(Modifier.width(8.dp))
-        listOf("Music", "Library").forEachIndexed { i, title ->
-            val selected = page == i
-            Column(
-                Modifier.clip(RoundedCornerShape(12.dp)).clickable { onPage(i) }.padding(8.dp, 4.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = if (selected) Ink else Muted,
-                )
-                Box(
-                    Modifier.padding(top = 2.dp).size(18.dp, 4.dp).clip(CircleShape)
-                        .background(if (selected) Coral else Color.Transparent),
-                )
-            }
-        }
-        Spacer(Modifier.weight(1f))
-        FilledIconButton(onClick = onSearch) { Icon(Icons.Rounded.Search, "Search") }
     }
 }
 
@@ -216,4 +231,12 @@ private fun MiniPlayer(vm: PlayerViewModel, track: Track, onOpen: () -> Unit) {
             IconButton(onClick = vm::next) { Icon(Icons.Rounded.SkipNext, "Next") }
         }
     }
+}
+
+@Composable
+private fun TabTitle(title: String) {
+    Text(
+        title, Modifier.padding(24.dp, 16.dp, 24.dp, 8.dp),
+        style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold,
+    )
 }

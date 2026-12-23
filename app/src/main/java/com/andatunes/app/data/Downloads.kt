@@ -36,7 +36,7 @@ class Downloads(context: Context) {
             part.delete()
         }
         val saved = track.copy(uri = Uri.fromFile(done).toString())
-        save(all().filterNot { it.id == track.id } + saved)
+        synchronized(Downloads::class.java) { save(all().filterNot { it.id == track.id } + saved) }
     }
 
     fun remove(track: Track) {

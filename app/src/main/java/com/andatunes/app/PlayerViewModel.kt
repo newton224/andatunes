@@ -212,6 +212,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
     fun reloadSaved() {
         favorites = favoriteStore.all()
         playlists = shelf.playlists()
+        downloads = store.all()
     }
 
     fun addToQueue(t: Track, next: Boolean) {
