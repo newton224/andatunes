@@ -58,6 +58,36 @@ object Prefs {
         version++
     }
 
+    var eqOn get() = flag("eqOn", false); set(v) = set("eqOn", v)
+
+    /** Gain of each equalizer band, in millibels. */
+    var eqLevels: List<Int>
+        get() {
+            version
+            return store.getString("eqLevels", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
+        }
+        set(v) {
+            store.edit().putString("eqLevels", v.joinToString(",")).apply()
+            version++
+        }
+
+    var bass: Int
+        get() {
+            version
+            return store.getInt("bass", 0)
+        }
+        set(v) {
+            store.edit().putInt("bass", v).apply()
+            version++
+        }
+
+    /** Band frequencies in Hz, filled in by the player. */
+    val eqBands: List<Int>
+        get() = store.getString("eqBands", "").orEmpty().split(",").mapNotNull { it.toIntOrNull() }
+
+    val eqRange: Pair<Int, Int>
+        get() = store.getInt("eqMin", -1500) to store.getInt("eqMax", 1500)
+
     var speed: Float
         get() {
             version

@@ -6,6 +6,7 @@ import androidx.media3.common.Player
 import android.os.Looper
 import android.os.Handler
 import android.content.SharedPreferences
+import android.media.AudioManager
 import android.app.PendingIntent
 import android.content.Intent
 import androidx.media3.common.AudioAttributes
@@ -21,6 +22,7 @@ import com.google.common.util.concurrent.ListenableFuture
 /** Keeps music playing in the background and shows the media notification. */
 class PlayerService : MediaSessionService() {
     private var session: MediaSession? = null
+    private var sound: Sound? = null
     private val clock = Handler(Looper.getMainLooper())
     private var countingId: String? = null
     private var heardMs = 0L
@@ -58,7 +60,11 @@ class PlayerService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_NETWORK)
             .build()
+        val audioId = getSystemService(AudioManager::class.java).generateAudioSessionId()
+        player.setAudioSessionId(audioId)
+        val effects = Sound(audioId).also { sound = it }
         apply = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            effects.apply()
             player.skipSilenceEnabled = Prefs.skipSilence
             player.setPlaybackSpeed(Prefs.speed)
             player.pauseAtEndOfMediaItems = Prefs.sleepAfterSong
@@ -105,6 +111,7 @@ class PlayerService : MediaSessionService() {
     override fun onDestroy() {
         clock.removeCallbacksAndMessages(null)
         apply?.let { Prefs.store.unregisterOnSharedPreferenceChangeListener(it) }
+        sound?.release()
         session?.run {
             player.release()
             release()

@@ -102,6 +102,7 @@ fun SongSheet(vm: PlayerViewModel, track: Track, onClose: () -> Unit) {
                         }
                     }
                 }
+                "equalizer" -> Column(Modifier.padding(24.dp, 8.dp)) { EqualizerControls() }
                 "offset" -> {
                     val offset = Prefs.lyricsOffset(track.key)
                     Text(
@@ -131,6 +132,7 @@ fun SongSheet(vm: PlayerViewModel, track: Track, onClose: () -> Unit) {
                         Action(Icons.Rounded.Person, "Open artist") { done { openArtist(track.artist) } }
                     }
                     Action(Icons.Rounded.Info, "Song info") { page = "info" }
+                    Action(Icons.Rounded.Equalizer, "Equalizer") { page = "equalizer" }
                     Action(Icons.Rounded.Bedtime, "Sleep timer") { page = "sleep" }
                     Action(Icons.Rounded.Tune, "Lyrics offset") { page = "offset" }
                     Action(Icons.Rounded.Share, "Share") { done { share(context, track) } }

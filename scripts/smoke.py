@@ -65,6 +65,11 @@ try:
     tap("Dark mode")
     shot("4c-dark")
     tap("Dark mode")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    tap("Equalizer")
+    tap("Bass")
+    shot("4d-equalizer")
     for _ in range(3):
         adb("shell", "input", "keyevent", "4")
         time.sleep(2)
