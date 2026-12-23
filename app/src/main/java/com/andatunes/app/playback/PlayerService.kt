@@ -1,5 +1,8 @@
 package com.andatunes.app.playback
 
+import androidx.media3.session.SessionResult
+import androidx.media3.session.SessionCommand
+import android.os.Bundle
 import com.andatunes.app.widget.Widgets
 import com.andatunes.app.lock.LockActivity
 import androidx.media3.session.CommandButton
@@ -52,17 +55,13 @@ class PlayerService : MediaSessionService() {
     private fun buttons(player: Player): List<CommandButton> {
         val shuffle = CommandButton.Builder(
             if (player.shuffleModeEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF,
-        ).setDisplayName("Shuffle")
-            .setPlayerCommand(Player.COMMAND_SET_SHUFFLE_MODE, !player.shuffleModeEnabled)
-            .build()
-        val (icon, next) = when (player.repeatMode) {
-            Player.REPEAT_MODE_OFF -> CommandButton.ICON_REPEAT_OFF to Player.REPEAT_MODE_ALL
-            Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL to Player.REPEAT_MODE_ONE
-            else -> CommandButton.ICON_REPEAT_ONE to Player.REPEAT_MODE_OFF
+        ).setDisplayName("Shuffle").setSessionCommand(SHUFFLE).build()
+        val icon = when (player.repeatMode) {
+            Player.REPEAT_MODE_OFF -> CommandButton.ICON_REPEAT_OFF
+            Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL
+            else -> CommandButton.ICON_REPEAT_ONE
         }
-        val repeat = CommandButton.Builder(icon).setDisplayName("Repeat")
-            .setPlayerCommand(Player.COMMAND_SET_REPEAT_MODE, next)
-            .build()
+        val repeat = CommandButton.Builder(icon).setDisplayName("Repeat").setSessionCommand(REPEAT).build()
         return listOf(shuffle, repeat)
     }
 
@@ -116,7 +115,9 @@ class PlayerService : MediaSessionService() {
         player.addListener(object : Player.Listener {
             override fun onEvents(p: Player, events: Player.Events) {
                 widgets?.update()
-                session?.setMediaButtonPreferences(buttons(p))
+                if (events.containsAny(Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED, Player.EVENT_REPEAT_MODE_CHANGED)) {
+                    session?.setMediaButtonPreferences(buttons(p))
+                }
             }
         })
         clock.post(object : Runnable {
@@ -150,8 +151,32 @@ class PlayerService : MediaSessionService() {
                 ): ListenableFuture<MutableList<MediaItem>> = Futures.immediateFuture(
                     mediaItems.map { it.buildUpon().setUri(it.requestMetadata.mediaUri).build() }.toMutableList(),
                 )
+
+                override fun onConnect(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                ): MediaSession.ConnectionResult = MediaSession.ConnectionResult.AcceptedResultBuilder(session)
+                    .setAvailableSessionCommands(
+                        MediaSession.ConnectionResult.DEFAULT_SESSION_COMMANDS.buildUpon()
+                            .add(SHUFFLE).add(REPEAT).build(),
+                    ).build()
+
+                override fun onCustomCommand(
+                    session: MediaSession,
+                    controller: MediaSession.ControllerInfo,
+                    customCommand: SessionCommand,
+                    args: Bundle,
+                ): ListenableFuture<SessionResult> {
+                    val p = session.player
+                    when (customCommand.customAction) {
+                        SHUFFLE.customAction -> p.shuffleModeEnabled = !p.shuffleModeEnabled
+                        REPEAT.customAction -> p.repeatMode = (p.repeatMode + 2) % 3
+                    }
+                    return Futures.immediateFuture(SessionResult(SessionResult.RESULT_SUCCESS))
+                }
             })
             .build()
+        session?.setMediaButtonPreferences(buttons(player))
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo) = session
@@ -172,6 +197,9 @@ class PlayerService : MediaSessionService() {
     }
 
     companion object {
+        private val SHUFFLE = SessionCommand("shuffle", Bundle.EMPTY)
+        private val REPEAT = SessionCommand("repeat", Bundle.EMPTY)
+
         /** The player, for widgets and the lock screen in this same app. */
         var current: ExoPlayer? = null
             private set
