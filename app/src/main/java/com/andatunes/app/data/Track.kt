@@ -15,19 +15,20 @@ data class Track(
     val uri: String,
     val source: Source,
     val downloadable: Boolean = false,
+    val link: String = "",
 ) {
     val key: String get() = "${source.name}:$id"
 
     fun toJson(): JSONObject = JSONObject()
         .put("id", id).put("title", title).put("artist", artist)
         .put("duration", durationSec).put("artwork", artwork ?: "")
-        .put("uri", uri).put("source", source.name).put("downloadable", downloadable)
+        .put("uri", uri).put("source", source.name).put("downloadable", downloadable).put("link", link)
 
     companion object {
         fun fromJson(o: JSONObject) = Track(
             o.getString("id"), o.getString("title"), o.getString("artist"),
             o.optLong("duration"), o.optString("artwork").ifEmpty { null },
-            o.getString("uri"), Source.valueOf(o.getString("source")), o.optBoolean("downloadable"),
+            o.getString("uri"), Source.valueOf(o.getString("source")), o.optBoolean("downloadable"), o.optString("link"),
         )
     }
 }

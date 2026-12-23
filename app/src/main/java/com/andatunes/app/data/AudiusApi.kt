@@ -50,6 +50,7 @@ object AudiusApi {
             artwork = art?.optString("480x480")?.ifEmpty { null },
             uri = "$BASE/tracks/$id/stream?$APP",
             source = Source.AUDIUS,
+            link = o.optString("permalink").let { if (it.startsWith("/")) "https://audius.co$it" else "" },
             downloadable = o.optBoolean("is_downloadable") && !o.optBoolean("is_download_gated"),
         )
     }

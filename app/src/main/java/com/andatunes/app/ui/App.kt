@@ -70,6 +70,14 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
     }
     BackHandler(screen.isNotEmpty()) { back() }
 
+    CompositionLocalProvider(
+        LocalOpenArtist provides { artist ->
+            vm.searchQuery = artist
+            vm.search(artist)
+            screen = "search"
+            expanded = false
+        },
+    ) {
     Box(Modifier.fillMaxSize().background(Cream)) {
         Column(Modifier.fillMaxSize().systemBarsPadding()) {
             Box(Modifier.weight(1f)) {
@@ -135,12 +143,8 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
             }
             vm.current?.let { MiniPlayer(vm, it) { expanded = true } }
         }
-        if (expanded && vm.current != null) NowPlaying(vm, onClose = { expanded = false }) { artist ->
-            vm.searchQuery = artist
-            vm.search(artist)
-            screen = "search"
-            expanded = false
-        }
+        if (expanded && vm.current != null) NowPlaying(vm) { expanded = false }
+    }
     }
 }
 

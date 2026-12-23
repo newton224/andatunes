@@ -157,7 +157,7 @@ fun Library(vm: PlayerViewModel) {
     LaunchedEffect(granted) { if (granted) vm.loadPhone() }
 
     LazyRow(contentPadding = PaddingValues(horizontal = 24.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(listOf("On this phone", "Favourites", "Downloaded").withIndex().toList()) { (i, label) ->
+        items(listOf("On this phone", "Favourites", "Downloaded", "Playlists").withIndex().toList()) { (i, label) ->
             FilterChip(selected = section == i, onClick = { section = i }, label = { Text(label) })
         }
     }
@@ -169,7 +169,35 @@ fun Library(vm: PlayerViewModel) {
         }
         1 -> if (vm.favorites.isEmpty()) Empty("Tap the heart on a song to save it here.")
         else TrackList(vm, vm.favorites)
-        else -> if (vm.downloads.isEmpty()) Empty("Songs you download will appear here.")
+        2 -> if (vm.downloads.isEmpty()) Empty("Songs you download will appear here.")
         else TrackList(vm, vm.downloads)
+        else -> Playlists(vm)
+    }
+}
+
+@Composable
+private fun Playlists(vm: PlayerViewModel) {
+    var open by rememberSaveable { mutableStateOf("") }
+    val list = vm.playlists.firstOrNull { it.name == open }
+    when {
+        vm.playlists.isEmpty() -> Empty("Use a song's menu, then Add to playlist.")
+        list == null -> LazyColumn(Modifier.fillMaxSize()) {
+            items(vm.playlists) { p ->
+                ListItem(
+                    headlineContent = { Text(p.name, fontWeight = FontWeight.SemiBold) },
+                    supportingContent = { Text(if (p.tracks.size == 1) "1 song" else "${p.tracks.size} songs") },
+                    leadingContent = { Artwork(p.tracks.firstOrNull()?.artwork, 52.dp) },
+                    modifier = Modifier.clickable { open = p.name },
+                )
+            }
+        }
+        else -> {
+            Row(Modifier.padding(horizontal = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                TextButton(onClick = { open = "" }) { Text("‹ All playlists") }
+                Spacer(Modifier.weight(1f))
+                TextButton(onClick = { vm.deletePlaylist(list.name) }) { Text("Delete") }
+            }
+            TrackList(vm, list.tracks)
+        }
     }
 }

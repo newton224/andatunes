@@ -1,5 +1,8 @@
 package com.andatunes.app.ui
 
+import androidx.compose.ui.draw.BlurredEdgeTreatment
+import androidx.compose.ui.draw.blur
+import androidx.compose.animation.AnimatedVisibility
 import android.app.Activity
 import android.content.Context
 import android.media.AudioManager
@@ -67,7 +70,8 @@ private val Rail = Color.White.copy(alpha = 0.2f)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> Unit) {
+fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit) {
+    val onArtist = LocalOpenArtist.current
     val track = vm.current ?: return
     val pager = rememberPagerState { 2 }
     val scope = rememberCoroutineScope()
@@ -78,6 +82,17 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
     var showQueue by remember { mutableStateOf(false) }
     var showOutput by remember { mutableStateOf(false) }
     BackHandler { if (showLyrics) toggleLyrics() else onClose() }
+    // On the lyrics page the controls hide after a few seconds; tap to bring them back.
+    var controls by remember { mutableStateOf(true) }
+    var touched by remember { mutableIntStateOf(0) }
+    LaunchedEffect(showLyrics, touched, vm.lyrics.size) {
+        controls = true
+        if (showLyrics && vm.lyrics.isNotEmpty()) {
+            delay(5000)
+            controls = false
+        }
+    }
+    val offset = Prefs.lyricsOffset(track.key)
     LightStatusIcons()
 
     // The empty pointerInput stops taps reaching the screen behind.
@@ -95,7 +110,28 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
             ) {
                 HorizontalPager(pager, Modifier.fillMaxSize()) { page ->
                     if (page == 0) Cover(track)
-                    else Lyrics(vm, Modifier.statusBarsPadding().padding(32.dp, 56.dp, 32.dp, 0.dp))
+                    else Column(Modifier.statusBarsPadding().padding(24.dp, 56.dp, 24.dp, 0.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Artwork(track.artwork, 56.dp, lift = 0.dp)
+                            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                                Text(track.title, maxLines = 1, overflow = TextOverflow.Ellipsis, color = Color.White, fontWeight = FontWeight.Bold)
+                                Text(track.artist, maxLines = 1, color = Faded)
+                            }
+                            val loved = vm.isFavorite(track)
+                            IconButton(onClick = { vm.toggleFavorite(track) }) {
+                                Icon(
+                                    if (loved) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                    "Favourite", tint = if (loved) Coral else Color.White,
+                                )
+                            }
+                            TrackMenu(vm, track, onDark = true)
+                        }
+                        Lyrics(vm, offset, Modifier.weight(1f).padding(top = 12.dp)) { touched++ }
+                        if (vm.lyrics.isNotEmpty()) Text(
+                            "Lyrics by LRCLIB", Modifier.padding(vertical = 8.dp),
+                            color = Faded, style = MaterialTheme.typography.labelMedium,
+                        )
+                    }
                 }
 
                 Column(
@@ -106,15 +142,16 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Box(Modifier.size(40.dp, 5.dp).clip(CircleShape).background(Faded))
-                    Text(
+                    if (!showLyrics) Text(
                         "Playing from ${vm.playingFrom}", Modifier.padding(top = 10.dp),
                         color = Color.White, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold,
                     )
                 }
             }
 
+            AnimatedVisibility(controls || !showLyrics) {
             Column(Modifier.navigationBarsPadding().padding(horizontal = 24.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                if (!showLyrics) Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(
                             track.title.uppercase(), Modifier.basicMarquee(), maxLines = 1, color = Color.White,
@@ -134,7 +171,8 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
                 }
 
                 // The line being sung. Tap it for the full lyrics.
-                val line = vm.lyrics.lastOrNull { it.timeMs != null && it.timeMs <= vm.positionMs && it.text.isNotBlank() }?.text
+                if (!showLyrics) {
+                val line = vm.lyrics.lastOrNull { it.timeMs != null && it.timeMs <= vm.positionMs + offset && it.text.isNotBlank() }?.text
                     ?: when {
                         vm.lyricsLoading -> "Finding lyrics..."
                         vm.lyrics.isEmpty() -> "No lyrics found"
@@ -149,6 +187,7 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
                         color = Color.White, fontWeight = FontWeight.SemiBold,
                     )
                     Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Faded)
+                }
                 }
 
                 Progress(vm, track)
@@ -192,6 +231,7 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit, onArtist: (String) -> U
                     onArtist = { onArtist(track.artist) },
                     onOutput = { showOutput = true },
                 )
+            }
             }
         }
     }
@@ -390,29 +430,35 @@ private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onAr
 }
 
 @Composable
-private fun Lyrics(vm: PlayerViewModel, modifier: Modifier) {
+private fun Lyrics(vm: PlayerViewModel, offset: Long, modifier: Modifier, onTouch: () -> Unit) {
     val lines = vm.lyrics
-    Box(modifier.fillMaxSize(), Alignment.Center) {
+    Box(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onTouch() } }, Alignment.Center) {
         when {
             vm.lyricsLoading -> CircularProgressIndicator(color = Coral)
             lines.isEmpty() -> Text("No lyrics found for this song.", color = Faded)
             else -> {
                 val state = rememberLazyListState()
-                val active = lines.indexOfLast { it.timeMs != null && it.timeMs <= vm.positionMs }
+                val active = lines.indexOfLast { it.timeMs != null && it.timeMs <= vm.positionMs + offset }
                 LaunchedEffect(active) {
-                    if (active >= 0) state.animateScrollToItem((active - 2).coerceAtLeast(0))
+                    if (active >= 0) state.animateScrollToItem((active - 1).coerceAtLeast(0))
                 }
                 LazyColumn(Modifier.fillMaxSize(), state) {
                     itemsIndexed(lines) { i, line ->
                         val time = line.timeMs
+                        val now = i == active || time == null
                         Text(
                             line.text,
-                            style = MaterialTheme.typography.headlineSmall,
+                            style = MaterialTheme.typography.headlineMedium,
                             fontWeight = FontWeight.Bold,
-                            color = if (i == active || time == null) Color.White else Color.White.copy(alpha = 0.3f),
+                            color = if (now) Color.White else Color.White.copy(alpha = 0.35f),
                             modifier = Modifier.fillMaxWidth()
-                                .clickable(enabled = time != null) { time?.let(vm::seek) }
-                                .padding(vertical = 8.dp),
+                                .clickable {
+                                    onTouch()
+                                    time?.let { vm.seek((it - offset).coerceAtLeast(0)) }
+                                }
+                                // Soft focus on other lines (Android 12 and newer).
+                                .then(if (now) Modifier else Modifier.blur(1.5.dp, BlurredEdgeTreatment.Unbounded))
+                                .padding(vertical = 10.dp),
                         )
                     }
                 }

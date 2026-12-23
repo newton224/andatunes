@@ -1,5 +1,7 @@
 package com.andatunes.app
 
+import com.andatunes.app.data.Shelf
+import com.andatunes.app.data.Playlist
 import com.andatunes.app.data.Source
 import com.andatunes.app.data.Prefs
 import android.net.ConnectivityManager
@@ -39,6 +41,9 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     var searchQuery by mutableStateOf("")
     var playingFrom by mutableStateOf(""); private set
+    private val shelf = Shelf(app)
+    var playlists by mutableStateOf(shelf.playlists()); private set
+    var disliked by mutableStateOf(shelf.disliked()); private set
     var queueList by mutableStateOf<List<Track>>(emptyList()); private set
     var favorites by mutableStateOf(favoriteStore.all()); private set
     var albums by mutableStateOf<List<Album>>(emptyList()); private set
@@ -157,7 +162,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
             val more = runCatching {
                 val byArtist = if (last.source == Source.AUDIUS) AudiusApi.search(last.artist) else emptyList()
                 (byArtist.take(5) + trending.shuffled()).distinctBy { it.key }
-                    .filter { it.key !in queue }.take(10)
+                    .filter { it.key !in queue && it.key !in disliked }.take(10)
             }.getOrDefault(emptyList())
             controller?.let { c ->
                 more.forEach { queue[it.key] = it }
@@ -195,6 +200,57 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
 
     fun reloadSaved() {
         favorites = favoriteStore.all()
+        playlists = shelf.playlists()
+    }
+
+    fun addToQueue(t: Track, next: Boolean) {
+        val c = controller ?: return
+        if (c.mediaItemCount == 0) return play(listOf(t), 0)
+        val index = if (next) (c.currentMediaItemIndex + 1).coerceAtMost(queueList.size) else queueList.size
+        queue[t.key] = t
+        queueList = queueList.toMutableList().apply { add(index, t) }
+        c.addMediaItem(index, mediaItem(t))
+        message = if (next) "Playing next" else "Added to queue"
+    }
+
+    /** The chosen song followed by similar music. */
+    fun startRadio(t: Track) {
+        viewModelScope.launch {
+            val similar = runCatching {
+                if (t.source == Source.AUDIUS) AudiusApi.search(t.artist) else emptyList()
+            }.getOrDefault(emptyList())
+            val list = (listOf(t) + (similar.take(8) + trending.shuffled()).filter { it.key !in disliked })
+                .distinctBy { it.key }.take(25)
+            play(list, 0)
+            message = "Radio started"
+        }
+    }
+
+    fun toggleDislike(t: Track) {
+        val add = t.key !in disliked
+        disliked = if (add) disliked + t.key else disliked - t.key
+        shelf.saveDisliked(disliked)
+        if (add) {
+            if (isFavorite(t)) toggleFavorite(t)
+            if (current?.key == t.key) next()
+            message = "AutoPlay and radio will skip this song"
+        }
+    }
+
+    fun addToPlaylist(name: String, t: Track) {
+        val clean = name.trim()
+        if (clean.isEmpty()) return
+        val old = playlists.firstOrNull { it.name.equals(clean, true) }
+        playlists = if (old == null) playlists + Playlist(clean, listOf(t)) else playlists.map {
+            if (it === old) it.copy(tracks = (it.tracks + t).distinctBy { track -> track.key }) else it
+        }
+        shelf.savePlaylists(playlists)
+        message = "Added to ${old?.name ?: clean}"
+    }
+
+    fun deletePlaylist(name: String) {
+        playlists = playlists.filterNot { it.name == name }
+        shelf.savePlaylists(playlists)
     }
 
     fun jumpTo(index: Int) {

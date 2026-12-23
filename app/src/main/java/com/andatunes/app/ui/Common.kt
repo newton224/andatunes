@@ -87,41 +87,20 @@ fun TrackRow(vm: PlayerViewModel, tracks: List<Track>, index: Int) {
     }
 }
 
-/** The two-dot menu: favourite and download. */
+/** The two-dot button that opens the song menu. */
 @Composable
 fun TrackMenu(vm: PlayerViewModel, track: Track, onDark: Boolean = false) {
     var open by remember { mutableStateOf(false) }
-    Box {
-        IconButton(
-            onClick = { open = true },
-            modifier = if (onDark) Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)) else Modifier,
-        ) {
-            val tint = if (onDark) Color.White else Muted
-            if (track.key in vm.downloading) CircularProgressIndicator(Modifier.size(18.dp), color = tint, strokeWidth = 2.dp)
-            else if (onDark) Icon(Icons.Rounded.MoreHoriz, "More", tint = tint)
-            else Text("••", color = tint, fontWeight = FontWeight.Bold)
-        }
-        DropdownMenu(open, onDismissRequest = { open = false }, containerColor = Card) {
-            val close = { open = false }
-            DropdownMenuItem(
-                text = { Text(if (vm.isFavorite(track)) "Remove from favourites" else "Add to favourites") },
-                onClick = { vm.toggleFavorite(track); close() },
-            )
-            when {
-                vm.isDownloaded(track) -> DropdownMenuItem(
-                    text = { Text("Remove download") },
-                    onClick = { vm.removeDownload(track); close() },
-                )
-                track.downloadable -> DropdownMenuItem(
-                    text = { Text("Download") },
-                    onClick = { vm.download(track); close() },
-                )
-                track.source == com.andatunes.app.data.Source.AUDIUS -> DropdownMenuItem(
-                    text = { Text("Artist has not allowed download") }, enabled = false, onClick = {},
-                )
-            }
-        }
+    IconButton(
+        onClick = { open = true },
+        modifier = if (onDark) Modifier.clip(CircleShape).background(Color.White.copy(alpha = 0.18f)) else Modifier,
+    ) {
+        val tint = if (onDark) Color.White else Muted
+        if (track.key in vm.downloading) CircularProgressIndicator(Modifier.size(18.dp), color = tint, strokeWidth = 2.dp)
+        else if (onDark) Icon(Icons.Rounded.MoreHoriz, "More", tint = tint)
+        else Text("••", color = tint, fontWeight = FontWeight.Bold)
     }
+    if (open) SongSheet(vm, track) { open = false }
 }
 
 @Composable

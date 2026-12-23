@@ -61,6 +61,7 @@ class PlayerService : MediaSessionService() {
         apply = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             player.skipSilenceEnabled = Prefs.skipSilence
             player.setPlaybackSpeed(Prefs.speed)
+            player.pauseAtEndOfMediaItems = Prefs.sleepAfterSong
         }.also {
             Prefs.store.registerOnSharedPreferenceChangeListener(it)
             it.onSharedPreferenceChanged(Prefs.store, null)
@@ -68,7 +69,17 @@ class PlayerService : MediaSessionService() {
         clock.post(object : Runnable {
             override fun run() {
                 record(player)
+                // Sleep timer: works while the app is closed.
+                if (Prefs.sleepAt in 1..System.currentTimeMillis()) {
+                    Prefs.sleepAt = 0
+                    player.pause()
+                }
                 clock.postDelayed(this, TICK)
+            }
+        })
+        player.addListener(object : Player.Listener {
+            override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+                if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) Prefs.sleepAfterSong = false
             }
         })
         val open = PendingIntent.getActivity(

@@ -35,6 +35,29 @@ object Prefs {
     var hideShort get() = flag("hideShort", true); set(v) = set("hideShort", v)
     var history get() = flag("history", true); set(v) = set("history", v)
 
+    /** When the sleep timer stops the music; 0 means off. */
+    var sleepAt: Long
+        get() {
+            version
+            return store.getLong("sleepAt", 0)
+        }
+        set(v) {
+            store.edit().putLong("sleepAt", v).apply()
+            version++
+        }
+
+    var sleepAfterSong get() = flag("sleepAfterSong", false); set(v) = set("sleepAfterSong", v)
+
+    fun lyricsOffset(key: String): Long {
+        version
+        return store.getLong("offset:$key", 0)
+    }
+
+    fun setLyricsOffset(key: String, ms: Long) {
+        store.edit().putLong("offset:$key", ms).apply()
+        version++
+    }
+
     var speed: Float
         get() {
             version

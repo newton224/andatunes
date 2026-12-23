@@ -12,6 +12,12 @@ object Backup {
             .put("app", "Andatunes")
             .put("favorites", JSONArray(Favorites(context).all().map { it.toJson() }))
             .put("stats", Stats.raw(context))
+            .put(
+                "playlists",
+                JSONArray(Shelf(context).playlists().map { p ->
+                    JSONObject().put("name", p.name).put("tracks", JSONArray(p.tracks.map { it.toJson() }))
+                }),
+            )
         context.contentResolver.openOutputStream(target, "wt")!!.use { it.write(data.toString().toByteArray()) }
     }
 
@@ -24,5 +30,13 @@ object Backup {
         val store = Favorites(context)
         store.save((store.all() + favorites).distinctBy { it.key })
         Stats.replace(context, data.getJSONObject("stats"))
+        val lists = data.optJSONArray("playlists") ?: return
+        val restored = (0 until lists.length()).map { i ->
+            val o = lists.getJSONObject(i)
+            val t = o.getJSONArray("tracks")
+            Playlist(o.getString("name"), (0 until t.length()).map { Track.fromJson(t.getJSONObject(it)) })
+        }
+        val shelf = Shelf(context)
+        shelf.savePlaylists((restored + shelf.playlists()).distinctBy { it.name })
     }
 }
