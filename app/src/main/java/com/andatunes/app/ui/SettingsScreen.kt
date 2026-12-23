@@ -43,6 +43,8 @@ import java.io.File
 val settingsSections: List<Triple<String, ImageVector, String>> = listOf(
     Triple("Account", Icons.Rounded.Person, "profile sign in out email"),
     Triple("Playback", Icons.Rounded.PlayCircle, "autoplay speed skip silence"),
+    Triple("Lock screen", Icons.Rounded.Lock, "clock style edge lights buttons overlay"),
+    Triple("Widgets", Icons.Rounded.Widgets, "home screen"),
     Triple("Equalizer", Icons.Rounded.Equalizer, "sound bass treble eq"),
     Triple("Downloads", Icons.Rounded.Download, "wifi offline remove"),
     Triple("Appearance", Icons.Rounded.Contrast, "dark mode theme banner"),
@@ -96,6 +98,8 @@ fun SettingsPage(section: String, vm: PlayerViewModel, account: AccountViewModel
                 }
             }
             "Equalizer" -> EqualizerControls()
+            "Lock screen" -> LockSettings()
+            "Widgets" -> WidgetSettings()
             "Downloads" -> {
                 Switch("Wi-Fi only", "Do not download on mobile data", Prefs.wifiOnly) { Prefs.wifiOnly = it }
                 Item("Remove all downloads", "${vm.downloads.size} songs saved", Icons.Rounded.Delete) { vm.removeAllDownloads() }

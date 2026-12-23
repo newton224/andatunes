@@ -1,5 +1,6 @@
 package com.andatunes.app
 
+import android.content.Intent
 import com.andatunes.app.data.Prefs
 import android.os.Bundle
 import android.graphics.Color
@@ -25,5 +26,21 @@ class MainActivity : ComponentActivity() {
             SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT),
         )
         setContent { AndatunesTheme { Root(vm, account) } }
+        if (savedInstanceState == null) open(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        open(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // A widget may have changed the favourites.
+        vm.reloadSaved()
+    }
+
+    private fun open(intent: Intent?) {
+        if (intent?.action == Intent.ACTION_VIEW) intent.data?.let(vm::playFile)
     }
 }

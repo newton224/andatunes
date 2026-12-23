@@ -41,6 +41,12 @@ fun App(vm: PlayerViewModel, account: AccountViewModel) {
     var albumTitle by rememberSaveable { mutableStateOf("") }
     var expanded by rememberSaveable { mutableStateOf(false) }
     val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(vm.openPlayer) {
+        if (vm.openPlayer) {
+            expanded = true
+            vm.openPlayer = false
+        }
+    }
 
     LaunchedEffect(vm.message) {
         vm.message?.let {

@@ -1,5 +1,9 @@
 package com.andatunes.app
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.andatunes.app.data.FileTracks
+import android.os.Bundle
 import com.andatunes.app.data.Shelf
 import com.andatunes.app.data.Playlist
 import com.andatunes.app.data.Source
@@ -84,6 +88,7 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 }
             })
             sync()
+            pending?.let { playFile(it) }
             while (true) {
                 positionMs = c.currentPosition.coerceAtLeast(0)
                 delay(250)
@@ -291,6 +296,26 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    private var pending: Uri? = null
+
+    /** Plays a file opened from another app, such as a file manager. */
+    fun playFile(uri: Uri) {
+        if (controller == null) {
+            pending = uri
+            return
+        }
+        pending = null
+        viewModelScope.launch {
+            val track = withContext(Dispatchers.IO) { FileTracks.read(getApplication(), uri) }
+            play(listOf(track), 0)
+            playingFrom = "Files"
+            openPlayer = true
+        }
+    }
+
+    /** Set when the full player should appear. */
+    var openPlayer by mutableStateOf(false)
+
     fun play(tracks: List<Track>, index: Int) {
         val c = controller ?: return
         // Prefer the offline copy when there is one.
@@ -322,6 +347,8 @@ class PlayerViewModel(app: Application) : AndroidViewModel(app) {
                 MediaMetadata.Builder()
                     .setTitle(t.title).setArtist(t.artist)
                     .setArtworkUri(t.artwork?.let(Uri::parse))
+                    // The whole song travels along so widgets can save it as a favourite.
+                    .setExtras(Bundle().apply { putString("track", t.toJson().toString()) })
                     .build(),
             )
             .build()

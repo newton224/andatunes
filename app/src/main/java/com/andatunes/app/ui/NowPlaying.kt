@@ -192,43 +192,18 @@ fun NowPlaying(vm: PlayerViewModel, onClose: () -> Unit) {
 
                 Progress(vm, track)
 
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    Arrangement.SpaceEvenly,
-                    Alignment.CenterVertically,
-                ) {
-                    IconButton(onClick = vm::cycleRepeat) {
-                        Icon(
-                            if (vm.repeatMode == Player.REPEAT_MODE_ONE) Icons.Rounded.RepeatOne else Icons.Rounded.Repeat,
-                            "Repeat", tint = if (vm.repeatMode == Player.REPEAT_MODE_OFF) Color.White else Coral,
-                        )
-                    }
-                    IconButton(onClick = vm::previous) {
-                        Icon(Icons.Rounded.SkipPrevious, "Previous", Modifier.size(36.dp), Color.White)
-                    }
-                    FilledIconButton(
-                        onClick = vm::toggle,
-                        modifier = Modifier.size(68.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(containerColor = Coral, contentColor = Color.White),
-                    ) {
-                        Icon(
-                            if (vm.playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            "Play or pause", Modifier.size(40.dp),
-                        )
-                    }
-                    IconButton(onClick = vm::next) {
-                        Icon(Icons.Rounded.SkipNext, "Next", Modifier.size(36.dp), Color.White)
-                    }
-                    IconButton(onClick = { showQueue = true }) {
-                        Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = Color.White)
-                    }
-                }
+                ControlRow(
+                    Prefs.text("playerButtons", "Classic"), vm.playing, vm.shuffle, vm.repeatMode, true,
+                    vm::toggleShuffle, vm::previous, vm::toggle, vm::next, vm::cycleRepeat,
+                    Modifier.padding(vertical = 8.dp),
+                )
 
                 Volume()
                 Footer(
                     track, showLyrics,
                     onLyrics = ::toggleLyrics,
                     onArtist = { onArtist(track.artist) },
+                    onQueue = { showQueue = true },
                     onOutput = { showOutput = true },
                 )
             }
@@ -401,7 +376,7 @@ fun Volume(tint: Color = Faded) {
 }
 
 @Composable
-private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onArtist: () -> Unit, onOutput: () -> Unit) {
+private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onArtist: () -> Unit, onQueue: () -> Unit, onOutput: () -> Unit) {
     val context = LocalContext.current
     val phone = remember { deviceName(context) }
     Row(
@@ -421,7 +396,7 @@ private fun Footer(track: Track, lyricsOpen: Boolean, onLyrics: () -> Unit, onAr
                 )
             }
         }
-        Spacer(Modifier.size(48.dp))
+        IconButton(onClick = onQueue) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, "Queue", tint = Color.White) }
     }
     Text(
         phone, Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Faded,

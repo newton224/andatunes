@@ -1,5 +1,12 @@
 package com.andatunes.app.playback
 
+import com.andatunes.app.widget.Widgets
+import com.andatunes.app.lock.LockActivity
+import androidx.media3.session.CommandButton
+import android.provider.Settings
+import android.content.IntentFilter
+import android.content.Context
+import android.content.BroadcastReceiver
 import com.andatunes.app.data.Stats
 import com.andatunes.app.data.Prefs
 import androidx.media3.common.Player
@@ -28,6 +35,36 @@ class PlayerService : MediaSessionService() {
     private var heardMs = 0L
     private var counted = false
     private var apply: SharedPreferences.OnSharedPreferenceChangeListener? = null
+
+    private var widgets: Widgets? = null
+
+    private val screenOff = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            if (Prefs.on("lockPlayer", false) && current?.isPlaying == true && Settings.canDrawOverlays(context)) {
+                runCatching {
+                    context.startActivity(Intent(context, LockActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+        }
+    }
+
+    /** Shuffle and repeat in the media notification. */
+    private fun buttons(player: Player): List<CommandButton> {
+        val shuffle = CommandButton.Builder(
+            if (player.shuffleModeEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF,
+        ).setDisplayName("Shuffle")
+            .setPlayerCommand(Player.COMMAND_SET_SHUFFLE_MODE, !player.shuffleModeEnabled)
+            .build()
+        val (icon, next) = when (player.repeatMode) {
+            Player.REPEAT_MODE_OFF -> CommandButton.ICON_REPEAT_OFF to Player.REPEAT_MODE_ALL
+            Player.REPEAT_MODE_ALL -> CommandButton.ICON_REPEAT_ALL to Player.REPEAT_MODE_ONE
+            else -> CommandButton.ICON_REPEAT_ONE to Player.REPEAT_MODE_OFF
+        }
+        val repeat = CommandButton.Builder(icon).setDisplayName("Repeat")
+            .setPlayerCommand(Player.COMMAND_SET_REPEAT_MODE, next)
+            .build()
+        return listOf(shuffle, repeat)
+    }
 
     private fun record(player: Player) {
         val item = player.currentMediaItem ?: return
@@ -62,6 +99,8 @@ class PlayerService : MediaSessionService() {
             .build()
         val audioId = getSystemService(AudioManager::class.java).generateAudioSessionId()
         player.setAudioSessionId(audioId)
+        current = player
+        widgets = Widgets(this, player).also { it.update() }
         val effects = Sound(audioId).also { sound = it }
         apply = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             effects.apply()
@@ -72,9 +111,18 @@ class PlayerService : MediaSessionService() {
             Prefs.store.registerOnSharedPreferenceChangeListener(it)
             it.onSharedPreferenceChanged(Prefs.store, null)
         }
+        // Show the lock screen player when the screen goes off during music.
+        registerReceiver(screenOff, IntentFilter(Intent.ACTION_SCREEN_OFF))
+        player.addListener(object : Player.Listener {
+            override fun onEvents(p: Player, events: Player.Events) {
+                widgets?.update()
+                session?.setMediaButtonPreferences(buttons(p))
+            }
+        })
         clock.post(object : Runnable {
             override fun run() {
                 record(player)
+                if (player.isPlaying) widgets?.progress()
                 // Sleep timer: works while the app is closed.
                 if (Prefs.sleepAt in 1..System.currentTimeMillis()) {
                     Prefs.sleepAt = 0
@@ -112,6 +160,9 @@ class PlayerService : MediaSessionService() {
         clock.removeCallbacksAndMessages(null)
         apply?.let { Prefs.store.unregisterOnSharedPreferenceChangeListener(it) }
         sound?.release()
+        widgets?.stopped()
+        current = null
+        runCatching { unregisterReceiver(screenOff) }
         session?.run {
             player.release()
             release()
@@ -120,7 +171,11 @@ class PlayerService : MediaSessionService() {
         super.onDestroy()
     }
 
-    private companion object {
-        const val TICK = 5_000L
+    companion object {
+        /** The player, for widgets and the lock screen in this same app. */
+        var current: ExoPlayer? = null
+            private set
+
+        private const val TICK = 5_000L
     }
 }

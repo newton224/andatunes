@@ -88,6 +88,19 @@ object Prefs {
     val eqRange: Pair<Int, Int>
         get() = store.getInt("eqMin", -1500) to store.getInt("eqMax", 1500)
 
+    fun text(key: String, default: String): String {
+        version
+        return store.getString(key, default) ?: default
+    }
+
+    fun setText(key: String, value: String) {
+        store.edit().putString(key, value).apply()
+        version++
+    }
+
+    fun on(key: String, default: Boolean) = flag(key, default)
+    fun setOn(key: String, value: Boolean) = set(key, value)
+
     var speed: Float
         get() {
             version

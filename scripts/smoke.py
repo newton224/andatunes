@@ -67,6 +67,25 @@ try:
     tap("Dark mode")
     adb("shell", "input", "keyevent", "4")
     time.sleep(2)
+    tap("Lock screen")
+    shot("4e-lock-settings")
+    tap("Preview")
+    shot("4f-lock-preview")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
+    tap("Widgets")
+    tap("Add Player", wait=5)
+    shot("4g-widget-add")
+    if 'text="Add automatically"' in screen():
+        tap("Add automatically")
+    elif 'text="Add to home screen"' in screen():
+        tap("Add to home screen")
+    else:
+        adb("shell", "input", "keyevent", "4")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
     tap("Equalizer")
     tap("Bass")
     shot("4d-equalizer")
@@ -113,6 +132,37 @@ try:
     tap("Profile")
     time.sleep(6)
     shot("9-statistics")
+
+    # The real lock screen player, then the home screen widget.
+    adb("shell", "appops", "set", PACKAGE, "SYSTEM_ALERT_WINDOW", "allow")
+    tap("Settings")
+    tap("Lock screen")
+    tap_switch = re.search(r'checkable="true"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', screen())
+    x1, y1, x2, y2 = map(int, tap_switch.groups())
+    adb("shell", "input", "tap", str((x1 + x2) // 2), str((y1 + y2) // 2))
+    time.sleep(2)
+    adb("shell", "input", "keyevent", "223")
+    time.sleep(4)
+    adb("shell", "input", "keyevent", "224")
+    time.sleep(4)
+    shot("10-lockscreen")
+    adb("shell", "wm", "dismiss-keyguard")
+    adb("shell", "input", "keyevent", "3")
+    time.sleep(5)
+    shot("11-home-widget")
+
+    # Open an audio file the way a file manager does.
+    import math, struct, wave
+    with wave.open("/tmp/opened-file.wav", "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(8000)
+        w.writeframes(b"".join(struct.pack("<h", int(3000 * math.sin(i / 3))) for i in range(160000)))
+    adb("push", "/tmp/opened-file.wav", "/sdcard/Music/opened-file.wav")
+    adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-t", "audio/x-wav",
+        "-d", "file:///sdcard/Music/opened-file.wav", "-n", f"{PACKAGE}/.MainActivity")
+    time.sleep(8)
+    shot("12-open-with")
 finally:
     log = adb("logcat", "-d")
     # Only count crashes of our own app, not of the test tools.
