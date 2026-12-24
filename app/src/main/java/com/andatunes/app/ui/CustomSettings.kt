@@ -32,7 +32,7 @@ import com.andatunes.app.widget.SquareWidget
 import com.andatunes.app.widget.WideWidget
 
 @Composable
-private fun Choice(title: String, key: String, options: List<String>) {
+internal fun Choice(title: String, key: String, options: List<String>) {
     Text(title, Modifier.padding(start = 4.dp, top = 4.dp), fontWeight = FontWeight.SemiBold)
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         items(options) {

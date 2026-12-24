@@ -124,6 +124,10 @@ try:
     adb("shell", "input", "swipe", str(int(width * 0.85)), str(height // 4), str(int(width * 0.1)), str(height // 4), "250")
     time.sleep(3)
     shot("6d-lyrics")
+    tap("Lyrics style")
+    shot("6e-lyrics-style")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(2)
     adb("shell", "input", "keyevent", "4")
     time.sleep(3)
     tap("Queue")
@@ -167,16 +171,24 @@ try:
 
     # Open an audio file the way a file manager does.
     import math, struct, wave
-    with wave.open("/tmp/opened-file.wav", "wb") as w:
+    with wave.open("/tmp/test.wav", "wb") as w:
         w.setnchannels(1)
         w.setsampwidth(2)
         w.setframerate(8000)
-        w.writeframes(b"".join(struct.pack("<h", int(3000 * math.sin(i / 3))) for i in range(160000)))
-    adb("push", "/tmp/opened-file.wav", "/sdcard/Music/opened-file.wav")
+        w.writeframes(b"".join(struct.pack("<h", int(3000 * math.sin(i / 3))) for i in range(1600000)))
+    adb("push", "/tmp/test.wav", "/sdcard/Music/Amazing_Grace.wav")
     adb("shell", "am", "start", "-a", "android.intent.action.VIEW", "-t", "audio/x-wav",
-        "-d", "file:///sdcard/Music/opened-file.wav", "-n", f"{PACKAGE}/.MainActivity")
+        "-d", "file:///sdcard/Music/Amazing_Grace.wav", "-n", f"{PACKAGE}/.MainActivity")
     time.sleep(8)
     shot("12-open-with")
+    adb("shell", "input", "swipe", str(int(width * 0.85)), str(height // 4), str(int(width * 0.1)), str(height // 4), "250")
+    time.sleep(12)
+    shot("13-lyrics")
+    tap("Lyrics style")
+    tap("Word by word")
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(3)
+    shot("14-word-by-word")
 finally:
     log = adb("logcat", "-d")
     # Only count crashes of our own app, not of the test tools.

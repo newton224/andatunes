@@ -47,6 +47,7 @@ val settingsSections: List<Triple<String, ImageVector, String>> = listOf(
     Triple("Lock screen", Icons.Rounded.Lock, "clock style edge lights buttons overlay"),
     Triple("Widgets", Icons.Rounded.Widgets, "home screen"),
     Triple("Notification", Icons.Rounded.Notifications, "buttons shuffle repeat download"),
+    Triple("Lyrics", Icons.Rounded.Lyrics, "style size alignment karaoke"),
     Triple("Equalizer", Icons.Rounded.Equalizer, "sound bass treble eq"),
     Triple("Downloads", Icons.Rounded.Download, "wifi offline remove"),
     Triple("Appearance", Icons.Rounded.Contrast, "dark mode theme banner"),
@@ -101,6 +102,7 @@ fun SettingsPage(section: String, vm: PlayerViewModel, account: AccountViewModel
                 }
             }
             "Equalizer" -> EqualizerControls()
+            "Lyrics" -> LyricsStyleChoices()
             "Notification" -> {
                 Text("Android shows two extra buttons beside previous, play and next.", color = Muted)
                 PlayerService.notificationChoices.forEach {

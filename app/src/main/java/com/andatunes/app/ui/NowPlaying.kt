@@ -82,6 +82,7 @@ fun NowPlaying(vm: PlayerViewModel, onSettings: () -> Unit, onClose: () -> Unit)
     }
     var showQueue by remember { mutableStateOf(false) }
     var showOutput by remember { mutableStateOf(false) }
+    var showStyles by remember { mutableStateOf(false) }
     BackHandler { if (showLyrics) toggleLyrics() else onClose() }
     // On the lyrics page the controls hide after a few seconds; tap to bring them back.
     var controls by remember { mutableStateOf(true) }
@@ -128,10 +129,16 @@ fun NowPlaying(vm: PlayerViewModel, onSettings: () -> Unit, onClose: () -> Unit)
                             TrackMenu(vm, track, onDark = true)
                         }
                         Lyrics(vm, offset, Modifier.weight(1f).padding(top = 12.dp)) { touched++ }
-                        if (vm.lyrics.isNotEmpty()) Text(
-                            "Lyrics by LRCLIB", Modifier.padding(vertical = 8.dp),
-                            color = Faded, style = MaterialTheme.typography.labelMedium,
-                        )
+                        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                            Text(
+                                if (vm.lyrics.isEmpty()) "" else "Lyrics by LRCLIB",
+                                color = Faded, style = MaterialTheme.typography.labelSmall,
+                            )
+                            TextButton(onClick = { showStyles = true }) {
+                                Icon(Icons.Rounded.TextFields, null, Modifier.size(18.dp), Coral)
+                                Text("Lyrics style", Modifier.padding(start = 6.dp), color = Color.White)
+                            }
+                        }
                     }
                 }
 
@@ -226,6 +233,7 @@ fun NowPlaying(vm: PlayerViewModel, onSettings: () -> Unit, onClose: () -> Unit)
 
     if (showQueue) QueueSheet(vm) { showQueue = false }
     if (showOutput) OutputSheet { showOutput = false }
+    if (showStyles) LyricsStyleSheet { showStyles = false }
 }
 
 /** White status bar icons while the dark player is open. */
@@ -428,44 +436,6 @@ private fun Footer(vm: PlayerViewModel, track: Track, lyricsOpen: Boolean, onLyr
         phone, Modifier.fillMaxWidth().padding(vertical = 8.dp), color = Faded,
         style = MaterialTheme.typography.labelMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center,
     )
-}
-
-@Composable
-private fun Lyrics(vm: PlayerViewModel, offset: Long, modifier: Modifier, onTouch: () -> Unit) {
-    val lines = vm.lyrics
-    Box(modifier.fillMaxSize().pointerInput(Unit) { detectTapGestures { onTouch() } }, Alignment.Center) {
-        when {
-            vm.lyricsLoading -> CircularProgressIndicator(color = Coral)
-            lines.isEmpty() -> Text("No lyrics found for this song.", color = Faded)
-            else -> {
-                val state = rememberLazyListState()
-                val active = lines.indexOfLast { it.timeMs != null && it.timeMs <= vm.positionMs + offset }
-                LaunchedEffect(active) {
-                    if (active >= 0) state.animateScrollToItem((active - 1).coerceAtLeast(0))
-                }
-                LazyColumn(Modifier.fillMaxSize(), state) {
-                    itemsIndexed(lines) { i, line ->
-                        val time = line.timeMs
-                        val now = i == active || time == null
-                        Text(
-                            line.text,
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = if (now) Color.White else Color.White.copy(alpha = 0.35f),
-                            modifier = Modifier.fillMaxWidth()
-                                .clickable {
-                                    onTouch()
-                                    time?.let { vm.seek((it - offset).coerceAtLeast(0)) }
-                                }
-                                // Soft focus on other lines (Android 12 and newer).
-                                .then(if (now) Modifier else Modifier.blur(1.5.dp, BlurredEdgeTreatment.Unbounded))
-                                .padding(vertical = 10.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
 }
 
 private fun clock(ms: Long): String = "%02d:%02d".format(ms / 60_000, ms / 1000 % 60)

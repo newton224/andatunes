@@ -32,9 +32,9 @@ object FileTracks {
         }
         val name = title?.takeIf { it.isNotBlank() } ?: runCatching {
             context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use {
-                if (it.moveToFirst()) it.getString(0) else null
+                if (it.moveToFirst()) it.getString(0).substringBeforeLast('.') else null
             }
-        }.getOrNull() ?: uri.lastPathSegment ?: "Audio file"
+        }.getOrNull() ?: uri.lastPathSegment?.substringBeforeLast('.') ?: "Audio file"
         return Track(id, name, artist ?: "<unknown>", duration, cover, uri.toString(), Source.PHONE)
     }
 }
