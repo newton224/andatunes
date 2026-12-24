@@ -108,7 +108,7 @@ try:
     time.sleep(10)
     shot("5-playing")
     # Open the full player by tapping the mini player.
-    adb("shell", "input", "tap", str(width // 4), str(int(height * 0.9)))
+    adb("shell", "input", "tap", str(width // 4), str(int(height * 0.928)))
     time.sleep(6)
     shot("6-player")
     tap("More")
